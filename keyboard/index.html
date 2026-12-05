@@ -507,6 +507,11 @@ select{width:100%}
         </div>
       </div>
     </div>
+    <div class="item hidden" id="profItem">
+      <div class="t">Profiles</div>
+      <div class="d" style="color:var(--dim);font-size:13.5px;margin-top:4px">Switches the keyboard to one of its stored onboard configurations. Not tested on hardware yet.</div>
+      <div class="seg" id="segProfile"></div>
+    </div>
     <div class="item hidden" id="calItem">
       <div class="t">Calibration</div>
       <div class="d" style="color:var(--dim);font-size:13.5px;margin-top:4px">Re-measures every key's resting and bottom-out position. Not tested on hardware yet.</div>
@@ -606,6 +611,8 @@ const SUB_GET = 1;
 const SUB_SET = 3;
 const SLOTS = 20;
 const CH_GP = 0x4C;
+const CH_PROFILE = 0x23;
+const THREE_SLOT = ['ATK68 RX', 'ATK x QK Hex80', 'Hex80 V2', 'ATK x QK Hex80 Babysbreath'];
 const CH_CAL_START = 0x18, CH_CAL_FINISH = 0x19, CH_CAL_AUTO = 0x29;
 const GP = { mode:0, map:1, clear:2, config:3, angle:4, square:5, extreme:6, keyOut:7, enabled:8, curve:9 };
 const GP_TARGETS = [
@@ -1048,6 +1055,13 @@ class Keyboard {
     if (r[0] !== CMD.getKeyboardValue || r[1] !== CUSTOM || r[2] !== CH_CAL_AUTO || r[3] > 1) throw new Error('unexpected auto calibration reply');
     return r[3] === 0;
   }
+  profileSlots(){ return THREE_SLOT.includes(this.info?.n) ? 3 : 4; }
+  async profileGet(){
+    const r = await this.getCustom(CH_PROFILE);
+    if (r[0] !== CMD.getKeyboardValue || r[1] !== CUSTOM || r[2] !== CH_PROFILE || r[3] >= this.profileSlots()) throw new Error('unexpected profile reply');
+    return r[3];
+  }
+  profileSet(slot){ return this.setCustom(CH_PROFILE, [slot]); }
   calSetAuto(on){ return this.setCustom(CH_CAL_AUTO, [on ? 0 : 1]); }
   calStart(){ return this.setCustom(CH_CAL_START, []); }
   calFinish(){ return this.setCustom(CH_CAL_FINISH, []); }
@@ -1921,6 +1935,7 @@ async function readAll(){
   await readGamepad(pre.gp);
   await readSwitches(pre.sw);
   await readCalibration();
+  await readProfiles();
   add('Matrix', `${kb.rows} × ${kb.cols}`);
   if (DEMO) info.unshift(['Mode', 'Demo: simulated, not a real device']);
   $('#kv').replaceChildren(...info.map(([k, v]) => {
@@ -2193,6 +2208,52 @@ async function readGamepad(cfg){
   } catch { tabState('#padTab', 'off'); log('er', 'GP  ', 'controller mode not available'); return; }
   tabState('#padTab', 'on');
   renderGp();
+}
+
+let profBusy = false;
+
+function profMark(slot){
+  for (const b of $('#segProfile').children) b.setAttribute('aria-pressed', String(Number(b.dataset.value) === slot));
+}
+
+function profLock(on){
+  profBusy = on;
+  for (const b of $('#segProfile').children) b.disabled = on;
+}
+
+async function readProfiles(){
+  $('#profItem').classList.add('hidden');
+  let slot;
+  try { slot = await kb.profileGet(); }
+  catch { log('er', 'PROF', 'profiles are not supported by this keyboard'); return; }
+  $('#segProfile').replaceChildren(...Array.from({ length: kb.profileSlots() }, (_, i) => {
+    const b = document.createElement('button');
+    b.textContent = String(i + 1);
+    b.dataset.value = String(i);
+    b.onclick = () => pickProfile(i);
+    return b;
+  }));
+  profMark(slot);
+  $('#profItem').classList.remove('hidden');
+}
+
+async function pickProfile(slot){
+  if (profBusy) return;
+  const cur = [...$('#segProfile').children].find(b => b.getAttribute('aria-pressed') === 'true');
+  if (cur && Number(cur.dataset.value) === slot) return;
+  if (!confirm(`The keyboard will switch to stored configuration ${slot + 1}.`)) return;
+  profLock(true);
+  let got = -1;
+  try {
+    await kb.profileSet(slot);
+    got = await kb.profileGet();
+    profMark(got);
+    if (got === slot) log('rx', 'PROF', `switched to profile ${slot + 1}`);
+    else log('er', 'PROF', `the keyboard did not switch: asked for profile ${slot + 1}, it reports ${got + 1}`);
+  } catch (e){ log('er', 'PROF', 'profile switch failed: ' + e.message); }
+  if (got === slot) await readAll();
+  else toast('The keyboard did not switch profile, see activity log', 1);
+  profLock(false);
 }
 
 let calStarted = false, calBusy = false;
@@ -2733,7 +2794,7 @@ function makeDemoKeyboard(){
   ];
   const keymap = new Array(R * C).fill(0);
   rows.forEach((row, r) => row.forEach((code, c) => keymap[r * C + c] = code));
-  const st = { travel: {}, rt: {}, feature: [0, 0, 0, 0, 1, 0], flags: { 0x1E: 0, 0x1D: 1, 0x25: 0 },
+  const st = { profile: 0, travel: {}, rt: {}, feature: [0, 0, 0, 0, 1, 0], flags: { 0x1E: 0, 0x1D: 1, 0x25: 0 },
     sleep: 5, rate: 1, gp: { mode: 2, angle: [45, 45], square: [0, 0], extreme: [0, 0], ko: 0, en: 0, map: {},
       curves: [0, 1, 2, 3].map(() => [100, 0, 20, 142, 4, 85, 185, 8, 170, 228, 12, 255]) }, dz: [300, 300], hy: { ids: [1, 7, 8, 12, 25, 29, 33, 35], m: {} }, light: { effect: 6, speed: 128, color: [61, 220, 132], brightness: 80, colorful: 0 } };
   for (let i = 0; i < R * C; i++) if (keymap[i]) { st.travel[i] = 1500; st.rt[i] = { on: 0, press: 300, release: 300 }; }
@@ -2793,6 +2854,7 @@ function makeDemoKeyboard(){
           for (let k = 0; k < 12; k++) r[6 + k] = cv[k]; }
       }
       else if (ch === 0x53 || ch === 0x21 || ch === 0x27){ r[3] = 2; r[4] = 0; r[5] = 60; r[6] = 50; r[7] = 34; r[8] = 211; r[9] = 238; }
+      else if (ch === 0x23){ if (set) st.profile = b[3]; r[3] = st.profile; }
       else if (ch === 0x4B){ r[3] = b[3]; r[4] = 255; r[5] = 255; r[6] = 255; }
     }
     emit(r);
