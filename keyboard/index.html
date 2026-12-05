@@ -507,6 +507,18 @@ select{width:100%}
         </div>
       </div>
     </div>
+    <div class="item hidden" id="calItem">
+      <div class="t">Calibration</div>
+      <div class="d" style="color:var(--dim);font-size:13.5px;margin-top:4px">Re-measures every key's resting and bottom-out position. Not tested on hardware yet.</div>
+      <div class="item row">
+        <div><div class="t">Auto calibration</div></div>
+        <input type="checkbox" class="sw" id="calAuto" aria-label="Auto calibration">
+      </div>
+      <div class="gridbar">
+        <button class="btn ghost" id="calStart">Start calibration</button>
+        <button class="btn ghost" id="calFinish" disabled>Finish calibration</button>
+      </div>
+    </div>
     <div class="item">
       <div class="t">Device info</div>
       <table class="kv" id="kv" style="margin-top:12px"></table>
@@ -594,6 +606,7 @@ const SUB_GET = 1;
 const SUB_SET = 3;
 const SLOTS = 20;
 const CH_GP = 0x4C;
+const CH_CAL_START = 0x18, CH_CAL_FINISH = 0x19, CH_CAL_AUTO = 0x29;
 const GP = { mode:0, map:1, clear:2, config:3, angle:4, square:5, extreme:6, keyOut:7, enabled:8, curve:9 };
 const GP_TARGETS = [
   [1,'Button A','Btn1','A','b'],[2,'Button B','Btn2','B','b'],[3,'Button X','Btn3','X','b'],[4,'Button Y','Btn4','Y','b'],
@@ -1029,6 +1042,15 @@ class Keyboard {
     b[24] = bt >> 8; b[25] = bt & 0xFF;
     return this.send(CMD.setKeyboardValue, b);
   }
+
+  async calGetAuto(){
+    const r = await this.getCustom(CH_CAL_AUTO);
+    if (r[0] !== CMD.getKeyboardValue || r[1] !== CUSTOM || r[2] !== CH_CAL_AUTO || r[3] > 1) throw new Error('unexpected auto calibration reply');
+    return r[3] === 0;
+  }
+  calSetAuto(on){ return this.setCustom(CH_CAL_AUTO, [on ? 0 : 1]); }
+  calStart(){ return this.setCustom(CH_CAL_START, []); }
+  calFinish(){ return this.setCustom(CH_CAL_FINISH, []); }
 
   gpGet(sub, row = 0, col = 0){ return this.getCustom(CH_GP, [row, col, sub]); }
   gpSet(sub, row, col, payload = []){ return this.setCustom(CH_GP, [row, col, sub, ...payload]); }
@@ -1898,6 +1920,7 @@ async function readAll(){
   await readAdvanced();
   await readGamepad(pre.gp);
   await readSwitches(pre.sw);
+  await readCalibration();
   add('Matrix', `${kb.rows} × ${kb.cols}`);
   if (DEMO) info.unshift(['Mode', 'Demo: simulated, not a real device']);
   $('#kv').replaceChildren(...info.map(([k, v]) => {
@@ -2171,6 +2194,43 @@ async function readGamepad(cfg){
   tabState('#padTab', 'on');
   renderGp();
 }
+
+let calStarted = false, calBusy = false;
+
+function calSync(){
+  $('#calStart').disabled = calBusy;
+  $('#calFinish').disabled = calBusy || !calStarted;
+  $('#calAuto').disabled = calBusy;
+}
+
+async function calRun(label, fn){
+  if (calBusy) return false;
+  calBusy = true; calSync();
+  try { await fn(); log('rx', 'CAL ', label); return true; }
+  catch (e){ log('er', 'CAL ', label + ' failed: ' + e.message); toast('Calibration request failed, see activity log', 1); return false; }
+  finally { calBusy = false; calSync(); }
+}
+
+async function readCalibration(){
+  calStarted = false;
+  $('#calItem').classList.add('hidden');
+  try { $('#calAuto').checked = await kb.calGetAuto(); }
+  catch { log('er', 'CAL ', 'calibration is not supported by this keyboard'); return; }
+  $('#calItem').classList.remove('hidden');
+  calSync();
+}
+
+$('#calAuto').onchange = async () => {
+  const on = $('#calAuto').checked;
+  if (!await calRun('auto calibration ' + (on ? 'on' : 'off'), () => kb.calSetAuto(on))) $('#calAuto').checked = !on;
+};
+$('#calStart').onclick = async () => {
+  if (!confirm('Keep your fingers off the keys and do not unplug the keyboard until you press Finish calibration.')) return;
+  if (await calRun('calibration started', () => kb.calStart())) { calStarted = true; calSync(); }
+};
+$('#calFinish').onclick = async () => {
+  if (await calRun('calibration finished', () => kb.calFinish())) { calStarted = false; calSync(); }
+};
 
 let hy = null;
 const hyShort = id => SW_BY_ID.get(id)?.[1] ?? '';
