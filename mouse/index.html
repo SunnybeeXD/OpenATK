@@ -2818,7 +2818,7 @@ async function readAll(){
   const asleep = !DEMO && s.battery == null && s.rateHz == null && !s.cidMid;
   clearTimeout(wakeTimer);
   $('#status').className = 'status';
-  $('#status').innerHTML = asleep ? '<b>Mouse asleep</b> · move it or press a button' : '<b>Connected</b>';
+  $('#status').innerHTML = asleep ? '<b>No mouse responding</b> · it may be asleep, out of range or not paired to this receiver. Move it or press a button' : '<b>Connected</b>';
   if (asleep && drv) wakeTimer = setTimeout(refresh, 4000);
   $('#sConn').textContent = s.conn ?? (drv instanceof CompxDriver ? 'Wireless' : '—');
 
