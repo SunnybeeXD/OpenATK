@@ -511,6 +511,15 @@ select{width:100%}
       <div class="t">Profiles</div>
       <div class="d" style="color:var(--dim);font-size:13.5px;margin-top:4px">Switches the keyboard to one of its stored onboard configurations. Not tested on hardware yet.</div>
       <div class="seg" id="segProfile"></div>
+      <div class="gridbar"><button class="btn ghost hidden" id="profRename">Rename active profile</button></div>
+    </div>
+    <div class="item" id="resetItem">
+      <div class="t">Reset</div>
+      <div class="d" style="color:var(--dim);font-size:13.5px;margin-top:4px">Erases data stored on the keyboard. Not tested on hardware yet.</div>
+      <div class="gridbar">
+        <button class="btn ghost" id="resetKeymap">Reset keymap</button>
+        <button class="btn ghost" id="resetDevice">Reset device</button>
+      </div>
     </div>
     <div class="item hidden" id="calItem">
       <div class="t">Calibration</div>
@@ -612,6 +621,7 @@ const SUB_SET = 3;
 const SLOTS = 20;
 const CH_GP = 0x4C;
 const CH_PROFILE = 0x23;
+const CH_STORE = 0x49, STORE_GLOBAL = 0x21, NAME_LEN = 64, NAME_BASE = 22, NAME_CHUNK = 24, NAME_MAX_CHARS = 16;
 const THREE_SLOT = ['ATK68 RX', 'ATK x QK Hex80', 'Hex80 V2', 'ATK x QK Hex80 Babysbreath'];
 const CH_CAL_START = 0x18, CH_CAL_FINISH = 0x19, CH_CAL_AUTO = 0x29;
 const GP = { mode:0, map:1, clear:2, config:3, angle:4, square:5, extreme:6, keyOut:7, enabled:8, curve:9 };
@@ -1062,6 +1072,38 @@ class Keyboard {
     return r[3];
   }
   profileSet(slot){ return this.setCustom(CH_PROFILE, [slot]); }
+  async nameChunk(write, off, len, data = []){
+    const r = await this.send(write ? CMD.setKeyboardValue : CMD.getKeyboardValue,
+      [CUSTOM, CH_STORE, STORE_GLOBAL, off >> 8, off & 0xFF, len, 0, ...data]);
+    if (r[0] !== (write ? CMD.setKeyboardValue : CMD.getKeyboardValue) || r[1] !== CUSTOM || r[2] !== CH_STORE || r[8] !== 0)
+      throw new Error('unexpected storage reply');
+    return r.slice(9, 9 + len);
+  }
+  async profileNameGet(slot){
+    const base = NAME_BASE + NAME_LEN * slot, out = [];
+    for (let o = 0; o < NAME_LEN; o += NAME_CHUNK)
+      out.push(...await this.nameChunk(false, base + o, Math.min(NAME_CHUNK, NAME_LEN - o)));
+    const end = out.indexOf(0);
+    return new TextDecoder().decode(Uint8Array.from(end === -1 ? out : out.slice(0, end)));
+  }
+  async profileNameSet(slot, name){
+    const bytes = new TextEncoder().encode(name);
+    if (bytes.length > NAME_LEN) throw new Error('name is too long');
+    const full = new Uint8Array(NAME_LEN);
+    full.set(bytes);
+    const base = NAME_BASE + NAME_LEN * slot;
+    for (let o = 0; o < NAME_LEN; o += NAME_CHUNK){
+      const len = Math.min(NAME_CHUNK, NAME_LEN - o);
+      await this.nameChunk(true, base + o, len, full.slice(o, o + len));
+    }
+  }
+  resetKeymap(){ return this.send(0x06, []); }
+  resetDevice(){
+    if (this.gone) throw new Error('device unavailable');
+    const buf = this.frame(CMD.setKeyboardValue, [CUSTOM, 0x15]);
+    log('tx', 'TX  ', hex(buf.slice(0, 14)) + ' …');
+    return this.device.sendReport(REPORT_ID, buf);
+  }
   calSetAuto(on){ return this.setCustom(CH_CAL_AUTO, [on ? 0 : 1]); }
   calStart(){ return this.setCustom(CH_CAL_START, []); }
   calFinish(){ return this.setCustom(CH_CAL_FINISH, []); }
@@ -2234,7 +2276,49 @@ async function readProfiles(){
     return b;
   }));
   profMark(slot);
+  let names = null;
+  try { names = []; for (let i = 0; i < kb.profileSlots(); i++) names.push(await kb.profileNameGet(i)); }
+  catch (e){ names = null; log('er', 'PROF', 'profile names not available: ' + e.message); }
+  $('#profRename').classList.toggle('hidden', !names);
+  if (names) [...$('#segProfile').children].forEach((b, i) => { b.title = names[i] || `Profile ${i + 1}`; });
   $('#profItem').classList.remove('hidden');
+}
+
+async function renameProfile(){
+  if (profBusy) return;
+  const cur = [...$('#segProfile').children].find(b => b.getAttribute('aria-pressed') === 'true');
+  if (!cur) return;
+  const slot = Number(cur.dataset.value);
+  const name = prompt(`Name for profile ${slot + 1} (up to ${NAME_MAX_CHARS} characters)`, cur.title.startsWith('Profile ') ? '' : cur.title)?.trim();
+  if (!name) return;
+  if (name.length > NAME_MAX_CHARS){ toast(`Names are limited to ${NAME_MAX_CHARS} characters`, 1); return; }
+  profLock(true);
+  try {
+    await kb.profileNameSet(slot, name);
+    const got = await kb.profileNameGet(slot);
+    if (got !== name) throw new Error(`the keyboard reports "${got}"`);
+    cur.title = name;
+    log('rx', 'PROF', `renamed profile ${slot + 1} to "${name}"`);
+    toast('Profile renamed');
+  } catch (e){
+    log('er', 'PROF', 'rename failed: ' + e.message);
+    toast('Rename failed, see activity log', 1);
+  }
+  profLock(false);
+}
+
+async function runReset(label, warn, fn){
+  if (!confirm(`${warn}\n\nThis erases data on the keyboard and cannot be undone. Continue?`)) return;
+  try {
+    await fn();
+    log('rx', 'RST ', `${label} sent`);
+    toast(`${label} sent`);
+    await new Promise(r => setTimeout(r, 1500));
+    await readAll();
+  } catch (e){
+    log('er', 'RST ', `${label} failed: ${e.message}`);
+    toast(`${label} failed, see activity log`, 1);
+  }
 }
 
 async function pickProfile(slot){
@@ -2604,6 +2688,9 @@ function wire(){
   $('#connect').onclick = connect;
   $('#connect2').onclick = connect;
   $('#refresh').onclick = () => readAll();
+  $('#profRename').onclick = renameProfile;
+  $('#resetKeymap').onclick = () => runReset('Reset keymap', 'Every key on every layer returns to the factory keymap.', () => kb.resetKeymap());
+  $('#resetDevice').onclick = () => runReset('Reset device', 'The keyboard returns to its factory settings, including keys, lighting and tuning.', () => kb.resetDevice());
   $('#rereadKeys').onclick = () => readPerKey();
 
   $('#togglelog').onclick = e => {
@@ -2794,6 +2881,8 @@ function makeDemoKeyboard(){
   ];
   const keymap = new Array(R * C).fill(0);
   rows.forEach((row, r) => row.forEach((code, c) => keymap[r * C + c] = code));
+  const defaultKeymap = keymap.slice();
+  const names = ['Default', 'Work', '', ''];
   const st = { profile: 0, travel: {}, rt: {}, feature: [0, 0, 0, 0, 1, 0], flags: { 0x1E: 0, 0x1D: 1, 0x25: 0 },
     sleep: 5, rate: 1, gp: { mode: 2, angle: [45, 45], square: [0, 0], extreme: [0, 0], ko: 0, en: 0, map: {},
       curves: [0, 1, 2, 3].map(() => [100, 0, 20, 142, 4, 85, 185, 8, 170, 228, 12, 255]) }, dz: [300, 300], hy: { ids: [1, 7, 8, 12, 25, 29, 33, 35], m: {} }, light: { effect: 6, speed: 128, color: [61, 220, 132], brightness: 80, colorful: 0 } };
@@ -2810,6 +2899,7 @@ function makeDemoKeyboard(){
     const r = b.slice(0, 32); while (r.length < 32) r.push(0);
     const cmd = b[0];
     if (cmd === 0x01){ r[1] = 0; r[2] = 12; }
+    else if (cmd === 0x06){ keymap.splice(0, keymap.length, ...defaultKeymap); }
     else if (cmd === 0x12){ const off = (b[1] << 8) | b[2], len = b[3];
       for (let i = 0; i < len; i++){ const v = keymap[(off + i) >> 1] ?? 0; r[4 + i] = (off + i) & 1 ? v & 255 : v >> 8; } }
     else if (cmd === 0x08){ const l = st.light; r[2] = l.effect; r[4] = l.speed; r[5] = l.color[0]; r[6] = l.color[1]; r[7] = l.color[2]; r[8] = l.brightness; r[9] = l.colorful; }
@@ -2817,6 +2907,20 @@ function makeDemoKeyboard(){
     else if ((cmd === 0x02 || cmd === 0x03) && b[1] === 0x96){
       const ch = b[2], set = cmd === 0x03;
       if (ch === 0 && !set){ r[5] = 0x02; r[6] = 0x15; }
+      else if (ch === 0x49){
+        const off = (b[4] << 8) | b[5], len = b[6], i = Math.floor((off - 22) / 64), o = (off - 22) % 64;
+        r[8] = 0;
+        if (set){
+          const cur = new TextEncoder().encode(names[i] ?? '');
+          const buf = new Uint8Array(64); buf.set(cur);
+          buf.set(b.slice(8, 8 + len), o);
+          const end = buf.indexOf(0);
+          names[i] = new TextDecoder().decode(end === -1 ? buf : buf.slice(0, end));
+        } else {
+          const buf = new Uint8Array(64); buf.set(new TextEncoder().encode(names[i] ?? ''));
+          for (let k = 0; k < len; k++) r[9 + k] = buf[o + k];
+        }
+      }
       else if (ch === 0x24){ u16(r, 3, 3400); u16(r, 5, 100); u16(r, 7, 10); u16(r, 9, 3400); u16(r, 11, 10); u16(r, 13, 10); }
       else if (ch === 0x0B){ if (set) st.dz = [(b[3] << 8) | b[4], (b[5] << 8) | b[6]]; u16(r, 3, st.dz[0]); u16(r, 5, st.dz[1]); }
       else if (ch === 0x11){ if (set) st.feature = b.slice(3, 8); st.feature.forEach((v, i) => r[3 + i] = v); }
