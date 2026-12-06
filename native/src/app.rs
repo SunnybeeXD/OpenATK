@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod win {
+    use crate::app_kb::{self, KCmd, KMsg, KbPane};
     use crate::driver::{self, ButtonAction, MouseDriver, MouseState, PairStatus, Toggle};
     use crate::hid::{self, DeviceInfo};
     use crate::registry;
@@ -149,6 +150,7 @@ mod win {
         Connected(Result<MouseState, String>),
         Done(Option<String>, Result<MouseState, String>),
         Pair(String),
+        K(KMsg),
     }
 
     #[derive(PartialEq)]
@@ -179,10 +181,16 @@ mod win {
         last_refresh: Instant,
         pair_msg: Option<String>,
         confirm_reset: bool,
+        kb: Option<KbPane>,
+        kcmd: Option<Sender<KCmd>>,
     }
 
     fn demo_info() -> DeviceInfo {
         DeviceInfo { path: "demo".into(), vid: 0, pid: 0, usage_page: 0, usage: 0, product: "Demo Mouse".into(), report_id: 0, in_len: 0, out_len: 0 }
+    }
+
+    fn demo_kb_info() -> DeviceInfo {
+        DeviceInfo { path: "demo-kb".into(), vid: 0x373B, pid: 0, usage_page: ul::KB_USAGE_PAGE, usage: 0x61, product: "Demo Keyboard".into(), report_id: 0, in_len: 0, out_len: 0 }
     }
 
     fn worker(mut drv: Box<dyn MouseDriver>, rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: egui::Context) {
@@ -240,7 +248,7 @@ mod win {
                 let mut last = None;
                 loop {
                     let list = if demo {
-                        vec![demo_info()]
+                        vec![demo_info(), demo_kb_info()]
                     } else {
                         hid::enumerate().into_iter().filter(|d| registry::is_supported(d.vid, d.usage_page, d.usage)).collect()
                     };
@@ -273,6 +281,8 @@ mod win {
                 last_refresh: Instant::now(),
                 pair_msg: None,
                 confirm_reset: false,
+                kb: None,
+                kcmd: None,
             }
         }
 
@@ -280,12 +290,24 @@ mod win {
             let (ctx_tx, ctx_rx) = channel();
             let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
             let info = d.clone();
-            self.cmd = Some(ctx_tx);
+            self.cmd = None;
+            self.kcmd = None;
+            self.kb = None;
             self.selected = Some(d);
             self.state = None;
             self.error = None;
             self.saved = false;
             self.connecting = true;
+            if ul::is_keyboard(info.usage_page) {
+                let (ktx, krx) = channel();
+                self.kcmd = Some(ktx);
+                std::thread::spawn(move || app_kb::run(info, krx, move |m| {
+                    let _ = tx.send(Msg::K(m));
+                    ctx.request_repaint();
+                }));
+                return;
+            }
+            self.cmd = Some(ctx_tx);
             std::thread::spawn(move || {
                 let drv: Result<Box<dyn MouseDriver>, String> = if info.path == "demo" {
                     Ok(Box::new(FakeDriver::new()))
@@ -316,6 +338,15 @@ mod win {
             }
         }
 
+        fn send_k(&mut self, c: KCmd) {
+            if let Some(t) = &self.kcmd {
+                if t.send(c).is_ok() {
+                    self.busy = true;
+                    self.saved = false;
+                }
+            }
+        }
+
         fn load(&mut self, s: MouseState) {
             self.edit = s.dpi_stages.clone();
             self.edit_active = s.active_stage.unwrap_or(0);
@@ -330,6 +361,31 @@ mod win {
                 match m {
                     Msg::Devices(d) => self.devices = d,
                     Msg::Pair(m) => self.pair_msg = Some(m),
+                    Msg::K(KMsg::Connected(r)) => {
+                        self.connecting = false;
+                        match (r, self.selected.clone()) {
+                            (Ok(s), Some(info)) => self.kb = Some(KbPane::new(&info, s)),
+                            (r, _) => {
+                                self.error = r.err();
+                                self.kcmd = None;
+                                self.selected = None;
+                            }
+                        }
+                    }
+                    Msg::K(KMsg::Done { err, note, refresh, r }) => {
+                        self.busy = false;
+                        self.last_refresh = Instant::now();
+                        self.saved = err.is_none() && r.is_ok();
+                        self.error = err;
+                        match (r, self.kb.as_mut()) {
+                            (Ok(s), Some(kb)) => kb.load(s, refresh, note),
+                            (Err(e), _) => {
+                                self.saved = false;
+                                self.error.get_or_insert(e);
+                            }
+                            _ => {}
+                        }
+                    }
                     Msg::Connected(r) => {
                         self.connecting = false;
                         match r {
@@ -355,6 +411,11 @@ mod win {
                         }
                     }
                 }
+            }
+            if self.kcmd.is_some() && !self.busy && self.kb.is_some() && self.last_refresh.elapsed() > Duration::from_secs(15) {
+                self.last_refresh = Instant::now();
+                self.send_k(KCmd::Refresh);
+                self.saved = false;
             }
             if self.cmd.is_some() && !self.busy && self.state.is_some() && self.last_refresh.elapsed() > Duration::from_secs(15) {
                 self.last_refresh = Instant::now();
@@ -395,11 +456,16 @@ mod win {
                 }
                 let mut pick = None;
                 for d in &self.devices {
-                    let r = registry::resolve(d.pid, d.usage_page, None);
-                    let name = if r.name.is_empty() { d.product.clone() } else { r.name };
+                    let name = if ul::is_keyboard(d.usage_page) {
+                        if d.path.starts_with("demo") { d.product.clone() } else { crate::kb_registry::resolve_keyboard(d.pid).name }
+                    } else {
+                        let r = registry::resolve(d.pid, d.usage_page, None);
+                        if r.name.is_empty() { d.product.clone() } else { r.name }
+                    };
                     let on = self.selected.as_ref() == Some(d);
                     ui.horizontal(|ui| {
                         ui.label(if on { RichText::new(name).strong() } else { RichText::new(name) });
+                        ui.weak(RichText::new(ul::device_tag(d.usage_page)).small());
                         if ui.add_enabled(!on && !self.connecting, egui::Button::new("Connect")).clicked() {
                             pick = Some(d.clone());
                         }
@@ -412,6 +478,14 @@ mod win {
             egui::CentralPanel::default().show(ctx, |ui| {
                 if self.connecting {
                     ui.label("Connecting...");
+                }
+                if let Some(kb) = self.kb.as_mut() {
+                    if let Some(c) = kb.show(ui, self.busy, self.error.as_deref(), self.saved) {
+                        if !self.busy {
+                            self.send_k(c);
+                        }
+                    }
+                    return;
                 }
                 let Some(s) = self.state.clone() else {
                     if let Some(e) = &self.error {

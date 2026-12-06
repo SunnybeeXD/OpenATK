@@ -1,10 +1,14 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+#[cfg(windows)]
+mod app_kb;
 mod bitmouse;
 mod compx;
 mod driver;
 mod hid;
+mod kb_registry;
+mod keyboard;
 #[cfg(test)]
 mod mock;
 #[cfg(windows)]

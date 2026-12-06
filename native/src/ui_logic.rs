@@ -76,6 +76,73 @@ pub fn stages_dirty(edit: &[u32], active: usize, st: &[u32], st_active: Option<u
     edit != st || Some(active) != st_active
 }
 
+pub const KB_EFFECTS: [(u8, &str); 23] = [
+    (0, "Close"),
+    (1, "Customization"),
+    (2, "Single Color Constant"),
+    (3, "Focus"),
+    (4, "Up-Down Rainbow"),
+    (5, "Left-Right Rainbow"),
+    (6, "Monochrome Breath"),
+    (7, "Fluttering Ribbons"),
+    (8, "Laser"),
+    (9, "Pinwheel"),
+    (11, "Vortex"),
+    (13, "Spectral Cycle"),
+    (14, "Streamer"),
+    (19, "Colorful Swirls"),
+    (23, "Double Vortex"),
+    (25, "Christmas"),
+    (26, "Spectrum Breathing"),
+    (28, "Spectrum Float"),
+    (30, "Digital Rain"),
+    (31, "Single Light Up"),
+    (36, "Crucifix"),
+    (39, "Fingertip Ripple"),
+    (41, "Fingertip Rainbow"),
+];
+pub const KB_SLEEP: [(u8, &str); 6] = [(1, "1min"), (3, "3min"), (5, "5min"), (10, "10min"), (30, "30min"), (0, "Never")];
+pub const KB_USAGE_PAGE: u16 = 0xFF60;
+pub const KB_NAME_MAX: usize = 16;
+
+pub fn is_keyboard(usage_page: u16) -> bool {
+    usage_page == KB_USAGE_PAGE
+}
+
+pub fn device_tag(usage_page: u16) -> &'static str {
+    if is_keyboard(usage_page) { "KEYBOARD" } else { "MOUSE" }
+}
+
+pub fn effect_label(id: u8) -> String {
+    KB_EFFECTS.iter().find(|e| e.0 == id).map(|e| e.1.to_string()).unwrap_or_else(|| format!("Effect {id}"))
+}
+
+pub fn effect_choices(current: u8) -> Vec<(u8, String)> {
+    let mut v: Vec<_> = KB_EFFECTS.iter().map(|&(i, l)| (i, l.to_string())).collect();
+    if !KB_EFFECTS.iter().any(|e| e.0 == current) {
+        v.push((current, effect_label(current)));
+    }
+    v
+}
+
+pub fn clamp_mm(v: f32, min: f32, max: f32, step: f32) -> f32 {
+    let max = max.max(min);
+    let v = v.clamp(min, max);
+    let r = if step > 0.0 { min + ((v - min) / step).round() * step } else { v };
+    ((r.min(max)) * 1000.0).round() / 1000.0
+}
+
+pub fn profile_label(index: usize, name: Option<&str>) -> String {
+    match name.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("Profile {}: {}", index + 1, n),
+        None => format!("Profile {}", index + 1),
+    }
+}
+
+pub fn clamp_name(s: &str) -> String {
+    s.chars().take(KB_NAME_MAX).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,5 +187,25 @@ mod tests {
         assert!(stages_dirty(&[800], 0, &[800], None));
         assert_eq!(battery_text(Some(80), Some(true)), "80% charging");
         assert_eq!(battery_text(None, None), "Battery unknown");
+    }
+
+    #[test]
+    fn keyboard_logic() {
+        assert_eq!(KB_EFFECTS.len(), 23);
+        assert_eq!(effect_label(6), "Monochrome Breath");
+        assert_eq!(effect_label(10), "Effect 10");
+        assert_eq!(effect_choices(6).len(), 23);
+        assert_eq!(effect_choices(10).len(), 24);
+        assert_eq!(KB_SLEEP[5], (0, "Never"));
+        assert_eq!(device_tag(0xFF60), "KEYBOARD");
+        assert_eq!(device_tag(0xFF05), "MOUSE");
+        assert_eq!(clamp_mm(0.0, 0.1, 3.4, 0.01), 0.1);
+        assert_eq!(clamp_mm(9.0, 0.1, 3.4, 0.01), 3.4);
+        assert_eq!(clamp_mm(1.504, 0.1, 3.4, 0.01), 1.5);
+        assert_eq!(clamp_mm(0.7, 0.0, 0.0, 0.0), 0.0);
+        assert_eq!(profile_label(0, Some("Work")), "Profile 1: Work");
+        assert_eq!(profile_label(2, Some("  ")), "Profile 3");
+        assert_eq!(profile_label(1, None), "Profile 2");
+        assert_eq!(clamp_name("abcdefghijklmnopqrs").chars().count(), 16);
     }
 }

@@ -82,7 +82,7 @@ pub fn resolve(pid: u16, usage_page: u16, cid_mid: Option<&str>) -> Resolved {
 pub fn is_supported(vid: u16, usage_page: u16, usage: u16) -> bool {
     matches!(
         (vid, usage_page, usage),
-        (0x373B, 0xFF05, 1) | (0x373B, 0xFF04, 2) | (0x3554, 0xFF04, 2)
+        (0x373B, 0xFF05, 1) | (0x373B, 0xFF04, 2) | (0x3554, 0xFF04, 2) | (0x373B, 0xFF60, 0x61)
     )
 }
 
