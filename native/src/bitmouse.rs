@@ -1,4 +1,4 @@
-use crate::driver::{MouseDriver, MouseState};
+use crate::driver::{ButtonAction, MouseButton, MouseDriver, MouseState, PairStatus, Toggle};
 use crate::hid::Hid;
 use crate::registry::Resolved;
 use std::time::{Duration, Instant};
@@ -13,6 +13,18 @@ const CMD_DPI: u8 = 2;
 const CMD_LOD: u8 = 3;
 const CMD_BATTERY: u8 = 7;
 const CMD_CONFIG: u8 = 9;
+const CMD_PROFILE: u8 = 10;
+const CMD_LINEAR: u8 = 11;
+const CMD_RIPPLE: u8 = 12;
+const CMD_MOTION: u8 = 13;
+const CMD_RESET: u8 = 19;
+const CMD_LIGHT: u8 = 20;
+const CMD_BHOP: u8 = 34;
+const CMD_BUTTON: u8 = 5;
+const CMD_PAIR_CLEAR: u8 = 0x83;
+const CMD_PAIR_MODE: u8 = 0x82;
+const CMD_PAIR_STATUS: u8 = 0x84;
+const MOUSE_BUTTONS: [MouseButton; 5] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle, MouseButton::Back, MouseButton::Forward];
 const CMD_CHARGING: u8 = 15;
 const CMD_SLEEP: u8 = 21;
 const CMD_DEBOUNCE: u8 = 22;
@@ -55,6 +67,7 @@ pub struct BitmouseDriver {
     target: u8,
     probed: bool,
     colors: Vec<[u8; 3]>,
+    bhop_ms: u16,
 }
 
 impl BitmouseDriver {
@@ -65,6 +78,7 @@ impl BitmouseDriver {
             target: resolved.receiver as u8,
             probed: false,
             colors: Vec::new(),
+            bhop_ms: 200,
         }
     }
 
@@ -149,6 +163,32 @@ impl BitmouseDriver {
         let cur = d[0] as usize;
         Some(((0..count).map(x).collect(), if cur < count { cur } else { 0 }))
     }
+
+    fn read_buttons(&mut self) -> Vec<ButtonAction> {
+        let mut b = Vec::with_capacity(30);
+        for k in 0..3u16 {
+            match self.addr(82 + 10 * k, 10) {
+                Ok(r) => b.extend((0..10).map(|i| u8_at(&r, 3 + i))),
+                Err(_) => return Vec::new(),
+            }
+        }
+        (0..6).map(|i| decode_button(&b[5 * i..5 * i + 5], i)).collect()
+    }
+}
+
+fn decode_button(rec: &[u8], i: usize) -> ButtonAction {
+    let other = || ButtonAction::Other(rec.to_vec());
+    match rec[0] {
+        0 if i < 5 => ButtonAction::Mouse(MOUSE_BUTTONS[i]),
+        0 => ButtonAction::DpiCycle,
+        1 => MOUSE_BUTTONS.get(rec[2] as usize).map_or_else(other, |b| ButtonAction::Mouse(*b)),
+        10 => ButtonAction::DpiCycle,
+        11 => ButtonAction::DpiPlus,
+        12 => ButtonAction::DpiMinus,
+        21 => ButtonAction::ProfileCycle,
+        255 => ButtonAction::Disabled,
+        _ => other(),
+    }
 }
 
 impl MouseDriver for BitmouseDriver {
@@ -196,7 +236,18 @@ impl MouseDriver for BitmouseDriver {
             s.lod_mm = Some((u8_at(&r, 5) as f32 + 7.0) / 10.0);
             s.sleep_s = Some(u16_at(&r, 9) as u32);
             s.debounce_ms = Some(u8_at(&r, 11) as u32);
+            s.profile = Some(u8_at(&r, 0));
+            s.profile_count = 4;
+            s.motion_sync = Some(u8_at(&r, 6) != 0);
+            s.angle_snap = Some(u8_at(&r, 7) != 0);
+            s.ripple = Some(u8_at(&r, 8) != 0);
         }
+        if let Ok(r) = self.xfer_t(CMD_BHOP, 6, 4, &[0]) {
+            s.scroll_anti_mistouch = Some(u8_at(&r, 1) != 0);
+            let ms = u16_at(&r, 2);
+            self.bhop_ms = if ms == 0 { 200 } else { ms };
+        }
+        s.buttons = self.read_buttons();
         if let Ok(r) = self.addr(74, 1) {
             s.sensor_mode = Some(u8_at(&r, 3));
         }
@@ -254,6 +305,62 @@ impl MouseDriver for BitmouseDriver {
 
     fn set_sensor_mode(&mut self, mode: u8) -> Result<(), String> {
         self.xfer_t(CMD_SENSOR, 3, 1, &[mode]).map(|_| ())
+    }
+
+    fn set_toggle(&mut self, which: Toggle, on: bool) -> Result<(), String> {
+        let v = on as u8;
+        match which {
+            Toggle::MotionSync => self.xfer_t(CMD_MOTION, 3, 1, &[v]),
+            Toggle::Ripple => self.xfer_t(CMD_RIPPLE, 3, 1, &[v]),
+            Toggle::AngleSnap => self.xfer_t(CMD_LINEAR, 3, 1, &[v]),
+            Toggle::ScrollAntiMistouch => {
+                let ms = self.bhop_ms;
+                self.xfer_t(CMD_BHOP, 6, 4, &[1, v, ms as u8, (ms >> 8) as u8])
+            }
+        }
+        .map(|_| ())
+    }
+
+    fn set_profile(&mut self, index: u8) -> Result<(), String> {
+        if index > 3 {
+            return Err("profile must be 0 to 3".into());
+        }
+        self.xfer_t(CMD_PROFILE, 3, 1, &[index]).map(|_| ())
+    }
+
+    fn set_dpi_light(&mut self, mode: u8) -> Result<(), String> {
+        let wire = *[0u8, 2, 1].get(mode as usize).ok_or("light mode must be 0 to 2")?;
+        self.xfer_t(CMD_LIGHT, 6, 3, &[wire, 255, 15]).map(|_| ())
+    }
+
+    fn set_button(&mut self, index: usize, action: &ButtonAction) -> Result<(), String> {
+        if index > 5 {
+            return Err("button index out of range".into());
+        }
+        let rec: [u8; 4] = match action {
+            ButtonAction::Mouse(b) => [1, 0, MOUSE_BUTTONS.iter().position(|m| m == b).unwrap() as u8, 0],
+            ButtonAction::Disabled => [255, 0, 0, 0],
+            ButtonAction::DpiCycle => [10, 0, 0, 0],
+            ButtonAction::DpiPlus => [11, 0, 0, 0],
+            ButtonAction::DpiMinus => [12, 0, 0, 0],
+            ButtonAction::ProfileCycle => [21, 0, 0, 0],
+            ButtonAction::Other(_) => return Err("this button action cannot be written".into()),
+        };
+        self.xfer_t(CMD_BUTTON, 8, 5, &[index as u8, rec[0], rec[1], rec[2], rec[3]]).map(|_| ())
+    }
+
+    fn pair_start(&mut self) -> Result<(), String> {
+        self.xfer(CMD_PAIR_CLEAR, 3, 0, 0, &[])?;
+        self.xfer(CMD_PAIR_MODE, 3, 0, 0, &[]).map(|_| ())
+    }
+
+    fn pair_status(&mut self) -> Result<PairStatus, String> {
+        let r = self.xfer(CMD_PAIR_STATUS, 3, 1, 0, &[0])?;
+        Ok(if r.get(1) != Some(&0xFF) && u8_at(&r, 0) != 0 { PairStatus::Paired } else { PairStatus::Waiting })
+    }
+
+    fn factory_reset(&mut self) -> Result<(), String> {
+        self.xfer_t(CMD_RESET, 2, 1, &[]).map(|_| ())
     }
 }
 
@@ -385,6 +492,8 @@ mod tests {
                     let a = fr[7] as usize | (fr[8] as usize) << 8;
                     if a == 74 {
                         reply(c, &[(3, 4)])
+                    } else if a >= 82 {
+                        reply(c, &[])
                     } else {
                         let k = (a - 1) / 10;
                         let p: Vec<(usize, u8)> = (0..10).map(|i| (3 + i, table[10 * k + i])).collect();
@@ -434,5 +543,95 @@ mod tests {
         assert_eq!(l[5], pack(2, 12, 10, 0, &[1, 0x40, 6, 0x40, 6, 255, 255, 255, 0, 1]).to_vec());
         assert_eq!(l[6], pack(2, 12, 10, 0, &[0, 0x20, 3, 0x20, 3, 255, 255, 255, 0, 1]).to_vec());
         assert_eq!(l.len(), 7);
+    }
+
+    #[test]
+    fn extras_frames() {
+        let (mut d, log) = driver(true, |fr| ack(fr));
+        d.set_toggle(Toggle::AngleSnap, true).unwrap();
+        d.set_toggle(Toggle::MotionSync, true).unwrap();
+        d.set_toggle(Toggle::Ripple, true).unwrap();
+        d.set_toggle(Toggle::ScrollAntiMistouch, true).unwrap();
+        d.set_profile(1).unwrap();
+        d.set_dpi_light(1).unwrap();
+        d.factory_reset().unwrap();
+        d.pair_start().unwrap();
+        d.set_button(0, &ButtonAction::Mouse(MouseButton::Left)).unwrap();
+        d.set_button(5, &ButtonAction::DpiCycle).unwrap();
+        d.set_button(1, &ButtonAction::Disabled).unwrap();
+        assert!(d.set_button(0, &ButtonAction::Other(vec![3, 0, 0, 4, 0])).is_err());
+        assert!(d.set_dpi_light(3).is_err());
+        let l = log.lock().unwrap();
+        assert_eq!(l[0], hex("83 72 03 00 01 0B 01 01"));
+        assert_eq!(l[1], hex("85 72 03 00 01 0D 01 01"));
+        assert_eq!(l[2], hex("84 72 03 00 01 0C 01 01"));
+        assert_eq!(l[3], hex("69 72 06 00 01 22 04 01 01 C8 00"));
+        assert_eq!(l[4], hex("82 72 03 00 01 0A 01 01"));
+        assert_eq!(l[5], pack(20, 6, 3, 1, &[2, 255, 15]).to_vec());
+        assert_eq!(l[6], hex("89 72 02 00 01 13 01"));
+        assert_eq!(l[7], hex("F8 72 03 00 00 83 00"));
+        assert_eq!(l[8], hex("F7 72 03 00 00 82 00"));
+        assert_eq!(l[9], pack(5, 8, 5, 1, &[0, 1, 0, 0, 0]).to_vec());
+        assert_eq!(l[10], pack(5, 8, 5, 1, &[5, 10, 0, 0, 0]).to_vec());
+        assert_eq!(l[11], pack(5, 8, 5, 1, &[1, 255, 0, 0, 0]).to_vec());
+        assert_eq!(l.len(), 12);
+    }
+
+    #[test]
+    fn pair_poll_frame_and_status() {
+        let (mut d, log) = driver(true, |fr| Some(reply(fr[5], &[(0, 1)])));
+        assert_eq!(d.pair_status().unwrap(), PairStatus::Paired);
+        assert_eq!(log.lock().unwrap()[0], hex("FA 72 03 00 00 84 01"));
+        let (mut d, _) = driver(true, |fr| ack(fr));
+        assert_eq!(d.pair_status().unwrap(), PairStatus::Waiting);
+    }
+
+    #[test]
+    fn read_toggles_profile_buttons() {
+        let recs: [[u8; 5]; 6] = [[1, 0, 0, 0, 0], [3, 0, 4, 0, 0], [0; 5], [255, 0, 0, 0, 0], [13, 0, 0, 0, 0], [21, 0, 0, 0, 0]];
+        let flat: Vec<u8> = recs.iter().flatten().copied().collect();
+        let (mut d, _) = driver(false, move |fr| {
+            let c = fr[5];
+            Some(match c {
+                CMD_BATTERY => reply(c, &[(0, 50)]),
+                CMD_CONFIG => reply(c, &[(0, 2), (6, 1), (7, 0), (8, 1)]),
+                CMD_BHOP => reply(c, &[(1, 1), (2, 0x2C), (3, 1)]),
+                CMD_ADDR => {
+                    let a = fr[7] as usize;
+                    if a >= 82 {
+                        let k = a - 82;
+                        let p: Vec<(usize, u8)> = (0..10).map(|i| (3 + i, flat.get(k + i).copied().unwrap_or(0))).collect();
+                        reply(c, &p)
+                    } else {
+                        return None;
+                    }
+                }
+                _ => return None,
+            })
+        });
+        let s = d.read_all().unwrap();
+        assert_eq!((s.profile, s.profile_count), (Some(2), 4));
+        assert_eq!((s.motion_sync, s.angle_snap, s.ripple), (Some(true), Some(false), Some(true)));
+        assert_eq!(s.scroll_anti_mistouch, Some(true));
+        assert_eq!(s.dpi_light, None);
+        assert_eq!(d.bhop_ms, 300);
+        assert_eq!(
+            s.buttons,
+            vec![
+                ButtonAction::Mouse(MouseButton::Left),
+                ButtonAction::Other(vec![3, 0, 4, 0, 0]),
+                ButtonAction::Mouse(MouseButton::Middle),
+                ButtonAction::Disabled,
+                ButtonAction::Other(vec![13, 0, 0, 0, 0]),
+                ButtonAction::ProfileCycle,
+            ]
+        );
+    }
+
+    #[test]
+    fn button_read_failure_is_empty() {
+        let (mut d, _) = driver(false, |fr| if fr[5] == CMD_BATTERY { Some(reply(fr[5], &[(0, 9)])) } else { None });
+        let s = d.read_all().unwrap();
+        assert!(s.buttons.is_empty() && s.profile.is_none() && s.motion_sync.is_none());
     }
 }

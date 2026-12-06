@@ -1,6 +1,40 @@
+use crate::driver::{ButtonAction, MouseButton, PairStatus};
+
 pub const DEBOUNCE: [(u32, &str); 7] = [(0, "Off"), (1, "1 ms"), (2, "2 ms"), (4, "4 ms"), (8, "8 ms"), (15, "15 ms"), (20, "20 ms")];
 pub const SLEEP: [(u32, &str); 8] = [(30, "30 sec"), (60, "1 min"), (120, "2 min"), (180, "3 min"), (300, "5 min"), (1200, "20 min"), (1500, "25 min"), (1800, "30 min")];
 pub const SENSOR_MODES: [(u8, &str); 3] = [(0, "Basic"), (4, "Competitive"), (5, "Competitive Max")];
+
+pub const LIGHT_MODES: [(u8, &str); 3] = [(0, "Off"), (1, "Steady"), (2, "Breathing")];
+pub const CUSTOM_LABEL: &str = "Custom (kept as is)";
+
+pub fn action_options() -> Vec<(&'static str, ButtonAction)> {
+    vec![
+        ("Left click", ButtonAction::Mouse(MouseButton::Left)),
+        ("Right click", ButtonAction::Mouse(MouseButton::Right)),
+        ("Middle click", ButtonAction::Mouse(MouseButton::Middle)),
+        ("Back", ButtonAction::Mouse(MouseButton::Back)),
+        ("Forward", ButtonAction::Mouse(MouseButton::Forward)),
+        ("Disabled", ButtonAction::Disabled),
+        ("DPI cycle", ButtonAction::DpiCycle),
+        ("DPI +", ButtonAction::DpiPlus),
+        ("DPI -", ButtonAction::DpiMinus),
+        ("Profile cycle", ButtonAction::ProfileCycle),
+    ]
+}
+
+pub fn action_label(a: &ButtonAction) -> &'static str {
+    action_options().into_iter().find(|(_, o)| o == a).map(|(l, _)| l).unwrap_or(CUSTOM_LABEL)
+}
+
+pub fn pair_text(st: PairStatus, secs_left: u32) -> String {
+    match st {
+        PairStatus::Waiting => format!("Waiting for the mouse, {secs_left} s left"),
+        PairStatus::Paired => "Paired.".into(),
+        PairStatus::Failed => "No mouse paired. Check it was in pairing mode and try again.".into(),
+    }
+}
+
+pub const PAIR_REFUSED: &str = "The receiver did not accept the pairing command.";
 
 pub fn rate_label(hz: u32) -> String {
     if hz >= 1000 { format!("{}K", hz / 1000) } else { hz.to_string() }
@@ -45,6 +79,16 @@ pub fn stages_dirty(edit: &[u32], active: usize, st: &[u32], st_active: Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn actions() {
+        assert_eq!(action_label(&ButtonAction::DpiPlus), "DPI +");
+        assert_eq!(action_label(&ButtonAction::Mouse(MouseButton::Back)), "Back");
+        assert_eq!(action_label(&ButtonAction::Other(vec![1])), CUSTOM_LABEL);
+        assert_eq!(action_options().len(), 10);
+        assert_eq!(pair_text(PairStatus::Waiting, 12), "Waiting for the mouse, 12 s left");
+        assert_eq!(pair_text(PairStatus::Paired, 0), "Paired.");
+    }
 
     #[test]
     fn rates() {

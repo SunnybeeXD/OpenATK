@@ -1,6 +1,6 @@
 #[cfg(windows)]
 mod win {
-    use crate::driver::{self, MouseDriver, MouseState};
+    use crate::driver::{self, ButtonAction, MouseDriver, MouseState, PairStatus, Toggle};
     use crate::hid::{self, DeviceInfo};
     use crate::registry;
     use crate::ui_logic as ul;
@@ -8,7 +8,7 @@ mod win {
     use std::sync::mpsc::{channel, Receiver, Sender};
     use std::time::{Duration, Instant};
 
-    struct FakeDriver(MouseState);
+    struct FakeDriver(MouseState, u32);
 
     impl FakeDriver {
         fn new() -> Self {
@@ -31,7 +31,24 @@ mod win {
                 debounce_ms: Some(4),
                 sleep_s: Some(120),
                 sensor_mode: Some(0),
-            })
+                motion_sync: Some(true),
+                ripple: Some(false),
+                angle_snap: None,
+                scroll_anti_mistouch: Some(false),
+                profile: Some(0),
+                profile_count: 4,
+                dpi_light: Some(1),
+                buttons: vec![
+                    ButtonAction::Mouse(driver::MouseButton::Left),
+                    ButtonAction::Mouse(driver::MouseButton::Right),
+                    ButtonAction::Mouse(driver::MouseButton::Middle),
+                    ButtonAction::Mouse(driver::MouseButton::Back),
+                    ButtonAction::Mouse(driver::MouseButton::Forward),
+                    ButtonAction::DpiCycle,
+                    ButtonAction::Other(vec![9, 9]),
+                ],
+                ..Default::default()
+            }, 0)
         }
     }
 
@@ -70,6 +87,45 @@ mod win {
             self.0.sensor_mode = Some(mode);
             Ok(())
         }
+        fn set_toggle(&mut self, which: Toggle, on: bool) -> Result<(), String> {
+            let f = match which {
+                Toggle::MotionSync => &mut self.0.motion_sync,
+                Toggle::Ripple => &mut self.0.ripple,
+                Toggle::AngleSnap => &mut self.0.angle_snap,
+                Toggle::ScrollAntiMistouch => &mut self.0.scroll_anti_mistouch,
+            };
+            *f = Some(on);
+            Ok(())
+        }
+        fn set_profile(&mut self, index: u8) -> Result<(), String> {
+            if index >= self.0.profile_count {
+                return Err("profile out of range".into());
+            }
+            self.0.profile = Some(index);
+            Ok(())
+        }
+        fn set_dpi_light(&mut self, mode: u8) -> Result<(), String> {
+            self.0.dpi_light = Some(mode);
+            Ok(())
+        }
+        fn set_button(&mut self, index: usize, action: &ButtonAction) -> Result<(), String> {
+            let b = self.0.buttons.get_mut(index).ok_or("no such button")?;
+            *b = action.clone();
+            Ok(())
+        }
+        fn pair_start(&mut self) -> Result<(), String> {
+            self.1 = 0;
+            Ok(())
+        }
+        fn pair_status(&mut self) -> Result<PairStatus, String> {
+            self.1 += 1;
+            Ok(if self.1 >= 4 { PairStatus::Paired } else { PairStatus::Waiting })
+        }
+        fn factory_reset(&mut self) -> Result<(), String> {
+            let keep = FakeDriver::new().0;
+            self.0 = keep;
+            Ok(())
+        }
     }
 
     enum Cmd {
@@ -80,17 +136,27 @@ mod win {
         Debounce(u32),
         Sleep(u32),
         Mode(u8),
+        Toggle(Toggle, bool),
+        Profile(u8),
+        Light(u8),
+        Button(usize, ButtonAction),
+        Pair,
+        Reset,
     }
 
     enum Msg {
         Devices(Vec<DeviceInfo>),
         Connected(Result<MouseState, String>),
         Done(Option<String>, Result<MouseState, String>),
+        Pair(String),
     }
 
     #[derive(PartialEq)]
     enum Tab {
         Basics,
+        Tracking,
+        Lighting,
+        Buttons,
         Device,
     }
 
@@ -111,6 +177,8 @@ mod win {
         error: Option<String>,
         saved: bool,
         last_refresh: Instant,
+        pair_msg: Option<String>,
+        confirm_reset: bool,
     }
 
     fn demo_info() -> DeviceInfo {
@@ -127,6 +195,35 @@ mod win {
                 Cmd::Debounce(v) => drv.set_debounce(v),
                 Cmd::Sleep(v) => drv.set_sleep(v),
                 Cmd::Mode(v) => drv.set_sensor_mode(v),
+                Cmd::Toggle(t, on) => drv.set_toggle(t, on),
+                Cmd::Profile(v) => drv.set_profile(v),
+                Cmd::Light(v) => drv.set_dpi_light(v),
+                Cmd::Button(i, a) => drv.set_button(i, &a),
+                Cmd::Reset => drv.factory_reset(),
+                Cmd::Pair => {
+                    let say = |m: String| {
+                        let _ = tx.send(Msg::Pair(m));
+                        ctx.request_repaint();
+                    };
+                    match drv.pair_start() {
+                        Err(_) => say(ul::PAIR_REFUSED.into()),
+                        Ok(()) => {
+                            let mut last = PairStatus::Waiting;
+                            for n in 0..60u32 {
+                                last = drv.pair_status().unwrap_or(PairStatus::Failed);
+                                say(ul::pair_text(last, 30 - n / 2));
+                                if last != PairStatus::Waiting {
+                                    break;
+                                }
+                                std::thread::sleep(Duration::from_millis(500));
+                            }
+                            if last == PairStatus::Waiting {
+                                say(ul::pair_text(PairStatus::Failed, 0));
+                            }
+                        }
+                    }
+                    Ok(())
+                }
             };
             let _ = tx.send(Msg::Done(r.err(), drv.read_all()));
             ctx.request_repaint();
@@ -174,6 +271,8 @@ mod win {
                 error: None,
                 saved: false,
                 last_refresh: Instant::now(),
+                pair_msg: None,
+                confirm_reset: false,
             }
         }
 
@@ -230,6 +329,7 @@ mod win {
             while let Ok(m) = self.rx.try_recv() {
                 match m {
                     Msg::Devices(d) => self.devices = d,
+                    Msg::Pair(m) => self.pair_msg = Some(m),
                     Msg::Connected(r) => {
                         self.connecting = false;
                         match r {
@@ -338,10 +438,76 @@ mod win {
                 }
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.tab, Tab::Basics, "Basics");
+                    ui.selectable_value(&mut self.tab, Tab::Tracking, "Tracking");
+                    ui.selectable_value(&mut self.tab, Tab::Lighting, "Lighting");
+                    ui.selectable_value(&mut self.tab, Tab::Buttons, "Buttons");
                     ui.selectable_value(&mut self.tab, Tab::Device, "Device");
                 });
                 ui.separator();
-                if self.tab == Tab::Device {
+                let mut cmd = None;
+                if self.tab == Tab::Tracking {
+                    let rows = [
+                        (Toggle::MotionSync, "Motion sync", s.motion_sync),
+                        (Toggle::Ripple, "Ripple control", s.ripple),
+                        (Toggle::AngleSnap, "Angle snapping", s.angle_snap),
+                        (Toggle::ScrollAntiMistouch, "Scroll anti-mistouch", s.scroll_anti_mistouch),
+                    ];
+                    for (t, label, v) in rows {
+                        if let Some(mut on) = v {
+                            if ui.checkbox(&mut on, label).changed() {
+                                cmd = Some(Cmd::Toggle(t, on));
+                            }
+                        }
+                    }
+                } else if self.tab == Tab::Lighting {
+                    heading(ui, "DPI light");
+                    let o: Vec<_> = ul::LIGHT_MODES.iter().map(|&(v, l)| (v, l.to_string())).collect();
+                    if let Some(v) = seg(ui, s.dpi_light, &o) {
+                        cmd = Some(Cmd::Light(v));
+                    }
+                    if s.dpi_light.is_none() {
+                        ui.weak("The current value cannot be read from this mouse. Choosing a mode writes it.");
+                    }
+                } else if self.tab == Tab::Buttons {
+                    let opts = ul::action_options();
+                    for (i, a) in s.buttons.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.label(format!("Button {}", i + 1));
+                            if let ButtonAction::Other(_) = a {
+                                ui.add_enabled(false, egui::Button::new(ul::CUSTOM_LABEL));
+                                return;
+                            }
+                            egui::ComboBox::from_id_salt(("btn", i)).selected_text(ul::action_label(a)).show_ui(ui, |ui| {
+                                for (l, o) in &opts {
+                                    if ui.selectable_label(o == a, *l).clicked() && o != a {
+                                        cmd = Some(Cmd::Button(i, o.clone()));
+                                    }
+                                }
+                            });
+                        });
+                    }
+                } else if self.tab == Tab::Device {
+                    if let Some(cur) = s.profile {
+                        heading(ui, "Profile");
+                        let o: Vec<_> = (0..s.profile_count).map(|i| (i, (i + 1).to_string())).collect();
+                        if let Some(v) = seg(ui, Some(cur), &o) {
+                            cmd = Some(Cmd::Profile(v));
+                        }
+                    }
+                    heading(ui, "Pair a mouse");
+                    ui.label("Links a mouse to this receiver. Press Start, then put the mouse into pairing mode within 30 seconds. The button combination for that is in the mouse's manual.");
+                    if ui.add_enabled(!self.busy, egui::Button::new("Start pairing")).clicked() {
+                        self.pair_msg = Some(ul::pair_text(PairStatus::Waiting, 30));
+                        cmd = Some(Cmd::Pair);
+                    }
+                    if let Some(m) = &self.pair_msg {
+                        ui.label(m);
+                    }
+                    heading(ui, "Reset");
+                    if ui.add_enabled(!self.busy, egui::Button::new("Reset mouse to factory settings")).clicked() {
+                        self.confirm_reset = true;
+                    }
+                    ui.add_space(8.0);
                     egui::Grid::new("dev").num_columns(2).show(ui, |ui| {
                         let sel = self.selected.clone();
                         let rows = [
@@ -358,9 +524,7 @@ mod win {
                             ui.end_row();
                         }
                     });
-                    return;
-                }
-                let mut cmd = None;
+                } else {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     heading(ui, "Polling rate");
                     let o: Vec<_> = s.rates_hz.iter().map(|&h| (h, ul::rate_label(h))).collect();
@@ -416,6 +580,22 @@ mod win {
                         cmd = Some(Cmd::Mode(v));
                     }
                 });
+                }
+                if self.confirm_reset {
+                    egui::Window::new("Reset mouse").collapsible(false).resizable(false).show(ctx, |ui| {
+                        ui.label("Reset the mouse to its factory settings?");
+                        ui.label("Sensitivity, polling rate, lift-off distance and button assignments all go back to default. Your settings will be erased.");
+                        ui.horizontal(|ui| {
+                            if ui.button("Reset").clicked() {
+                                self.confirm_reset = false;
+                                cmd = Some(Cmd::Reset);
+                            }
+                            if ui.button("Cancel").clicked() {
+                                self.confirm_reset = false;
+                            }
+                        });
+                    });
+                }
                 if let Some(c) = cmd {
                     if !self.busy {
                         self.send(c);

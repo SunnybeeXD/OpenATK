@@ -1,5 +1,48 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseButton {
+    Left,
+    Right,
+    Middle,
+    Back,
+    Forward,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ButtonAction {
+    Mouse(MouseButton),
+    Disabled,
+    DpiCycle,
+    DpiPlus,
+    DpiMinus,
+    ProfileCycle,
+    Other(Vec<u8>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toggle {
+    MotionSync,
+    Ripple,
+    AngleSnap,
+    ScrollAntiMistouch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PairStatus {
+    Waiting,
+    Paired,
+    Failed,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MouseState {
+    pub motion_sync: Option<bool>,
+    pub ripple: Option<bool>,
+    pub angle_snap: Option<bool>,
+    pub scroll_anti_mistouch: Option<bool>,
+    pub profile: Option<u8>,
+    pub profile_count: u8,
+    pub dpi_light: Option<u8>,
+    pub buttons: Vec<ButtonAction>,
     pub name: String,
     pub family: String,
     pub firmware: Option<String>,
@@ -28,6 +71,27 @@ pub trait MouseDriver {
     fn set_debounce(&mut self, ms: u32) -> Result<(), String>;
     fn set_sleep(&mut self, seconds: u32) -> Result<(), String>;
     fn set_sensor_mode(&mut self, mode: u8) -> Result<(), String>;
+    fn set_toggle(&mut self, _which: Toggle, _on: bool) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
+    fn set_profile(&mut self, _index: u8) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
+    fn set_dpi_light(&mut self, _mode: u8) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
+    fn set_button(&mut self, _index: usize, _action: &ButtonAction) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
+    fn pair_start(&mut self) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
+    fn pair_status(&mut self) -> Result<PairStatus, String> {
+        Err("not supported on this mouse".into())
+    }
+    fn factory_reset(&mut self) -> Result<(), String> {
+        Err("not supported on this mouse".into())
+    }
 }
 
 pub fn connect(hid: Box<dyn crate::hid::Hid>, resolved: &crate::registry::Resolved) -> Result<Box<dyn MouseDriver>, String> {

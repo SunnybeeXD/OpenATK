@@ -1,4 +1,4 @@
-use crate::driver::{MouseDriver, MouseState};
+use crate::driver::{ButtonAction, MouseButton, MouseDriver, MouseState, PairStatus, Toggle};
 use crate::hid::Hid;
 use crate::registry::{DpiGroup, Resolved};
 use std::time::{Duration, Instant};
@@ -10,6 +10,33 @@ const MAX_FW_177: [u8; 3] = [85, 100, 110];
 const MAX_FW_100: [u8; 12] = [114, 115, 124, 125, 126, 127, 128, 131, 133, 134, 135, 137];
 const DPI_ROWS: [u16; 4] = [0x0C, 0x14, 0x1C, 0x24];
 const PAW3955: u16 = 0x1B00;
+const KEYS: u16 = 0x60;
+const LIGHT: u16 = 0x4C;
+const MOUSE_BTNS: [MouseButton; 5] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle, MouseButton::Back, MouseButton::Forward];
+
+fn decode_key(c: u8, v1: u8, v2: u8) -> ButtonAction {
+    match (c, v1) {
+        (0, _) | (1, 0) => ButtonAction::Disabled,
+        (1, 1 | 2 | 4 | 8 | 16) => ButtonAction::Mouse(MOUSE_BTNS[v1.trailing_zeros() as usize]),
+        (2, 1) => ButtonAction::DpiCycle,
+        (2, 2) => ButtonAction::DpiPlus,
+        (2, 3) => ButtonAction::DpiMinus,
+        (9, 255) => ButtonAction::ProfileCycle,
+        _ => ButtonAction::Other(vec![c, v1, v2]),
+    }
+}
+
+fn encode_key(a: &ButtonAction) -> Result<[u8; 3], String> {
+    Ok(match a {
+        ButtonAction::Mouse(m) => [1, 1 << MOUSE_BTNS.iter().position(|x| x == m).unwrap(), 0],
+        ButtonAction::Disabled => [1, 0, 0],
+        ButtonAction::DpiCycle => [2, 1, 0],
+        ButtonAction::DpiPlus => [2, 2, 0],
+        ButtonAction::DpiMinus => [2, 3, 0],
+        ButtonAction::ProfileCycle => [9, 255, 0],
+        ButtonAction::Other(_) => return Err("this button action cannot be written".into()),
+    })
+}
 
 fn inv(v: u8) -> u8 {
     85u8.wrapping_sub(v)
@@ -306,6 +333,19 @@ impl MouseDriver for CompxDriver {
             s.sensor_mode = MODE_FROM_WIRE.get(r[4] as usize).copied();
         }
         s.dpi_stages = self.read_stages(count);
+        if let Ok(r) = self.read_row(0xA9, 10) {
+            s.motion_sync = Some(r[2] != 0);
+            s.angle_snap = Some(r[6] != 0);
+            s.ripple = Some(r[8] != 0);
+        }
+        s.profile = self.cmd(0x0E).ok().map(|r| r[5]);
+        s.profile_count = 4;
+        if let Ok(r) = self.read_row(LIGHT, 8) {
+            s.dpi_light = Some(if r[6] != 0 { if r[0] == 2 { 2 } else { 1 } } else { 0 });
+        }
+        if let Ok(rows) = (0..3).map(|i| self.read_row(KEYS + 8 * i, 8)).collect::<Result<Vec<_>, _>>() {
+            s.buttons = rows.concat().chunks(4).map(|k| decode_key(k[0], k[1], k[2])).collect();
+        }
         if let Some(a) = s.active_stage {
             if !s.dpi_stages.is_empty() {
                 s.active_stage = Some(a.min(s.dpi_stages.len() - 1));
@@ -409,6 +449,60 @@ impl MouseDriver for CompxDriver {
             return Err("Competitive Max is not available on this mouse/firmware".into());
         }
         self.patch(0xB5, 6, &[(4, raw as u8)])
+    }
+
+    fn set_toggle(&mut self, which: Toggle, on: bool) -> Result<(), String> {
+        let at = match which {
+            Toggle::MotionSync => 2,
+            Toggle::AngleSnap => 6,
+            Toggle::Ripple => 8,
+            Toggle::ScrollAntiMistouch => return Err("scroll anti-mistouch is not available on this mouse".into()),
+        };
+        self.patch(0xA9, 10, &[(at, on as u8)])
+    }
+
+    fn set_profile(&mut self, index: u8) -> Result<(), String> {
+        if index > 3 {
+            return Err("profile must be 0 to 3".into());
+        }
+        self.xfer(pack(0x0F, 0, 1, &[index])).map(|_| ())
+    }
+
+    fn set_dpi_light(&mut self, mode: u8) -> Result<(), String> {
+        if mode > 2 {
+            return Err("DPI light mode must be 0, 1 or 2".into());
+        }
+        let mut b = self.read_row(LIGHT, 8)?;
+        let (m, e) = (if mode == 2 { 2 } else { 1 }, (mode != 0) as u8);
+        b[0] = m;
+        b[1] = inv(m);
+        b[6] = e;
+        b[7] = inv(e);
+        self.write_row(LIGHT, &b)
+    }
+
+    fn set_button(&mut self, index: usize, action: &ButtonAction) -> Result<(), String> {
+        if index > 5 {
+            return Err("button index must be 0 to 5".into());
+        }
+        let [c, v1, v2] = encode_key(action)?;
+        let crc = 85u8.wrapping_sub(c.wrapping_add(v1).wrapping_add(v2));
+        self.write_row(KEYS + 4 * index as u16, &[c, v1, v2, crc])
+    }
+
+    fn pair_start(&mut self) -> Result<(), String> {
+        let ids = self.cid_mid.as_ref().and_then(|s| s.split_once(',')).and_then(|(c, m)| Some([c.parse::<u8>().ok()?, m.parse::<u8>().ok()?]));
+        let ids = ids.ok_or("mouse model unknown, read the mouse first")?;
+        self.xfer(pack(5, 0, 2, &ids)).map(|_| ())
+    }
+
+    fn pair_status(&mut self) -> Result<PairStatus, String> {
+        let r = self.cmd(0x06)?;
+        Ok(if r[5] == 3 { PairStatus::Paired } else { PairStatus::Waiting })
+    }
+
+    fn factory_reset(&mut self) -> Result<(), String> {
+        self.xfer(pack(9, 0, 0, &[])).map(|_| ())
     }
 }
 
@@ -625,6 +719,93 @@ mod tests {
         d.set_lod(1.1).unwrap();
         assert_eq!(&ee.lock().unwrap()[0x0A..0x0C], &[5, 80]);
         assert!(d.set_lod(2.5).is_err());
+    }
+
+    #[test]
+    fn extras_frames() {
+        let (mut d, _e, log) = rig(DpiGroup::A, vec![(5, vec![]), (9, vec![])]);
+        d.set_toggle(Toggle::AngleSnap, true).unwrap();
+        assert_eq!(writes(&log), vec![hex("07 00 00 A9 0A 00 00 00 00 00 00 01 54 00 00 3E")]);
+        assert!(d.set_toggle(Toggle::ScrollAntiMistouch, true).is_err());
+        d.cid_mid = Some("2,49".into());
+        log.lock().unwrap().clear();
+        d.pair_start().unwrap();
+        assert_eq!(log.lock().unwrap()[0], hex("05 00 00 00 02 02 31 00 00 00 00 00 00 00 00 13"));
+        d.cid_mid = Some("0,0".into());
+        log.lock().unwrap().clear();
+        d.pair_start().unwrap();
+        assert_eq!(log.lock().unwrap()[0], hex("05 00 00 00 02 00 00 00 00 00 00 00 00 00 00 46"));
+        d.cid_mid = None;
+        assert!(d.pair_start().is_err());
+        log.lock().unwrap().clear();
+        d.factory_reset().unwrap();
+        assert_eq!(log.lock().unwrap()[0], hex("09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44"));
+        let (mut d, _e, log) = rig(DpiGroup::A, vec![(0x0F, vec![])]);
+        d.set_profile(1).unwrap();
+        assert_eq!(log.lock().unwrap()[0][..6], hex("0F 00 00 00 01 01")[..]);
+        assert!(d.set_profile(4).is_err());
+        let (mut d, _e, _l) = rig(DpiGroup::A, vec![(6, vec![3]), (6, vec![0])]);
+        assert_eq!(d.pair_status().unwrap(), PairStatus::Paired);
+        let (mut d, _e, _l) = rig(DpiGroup::A, vec![(6, vec![1])]);
+        assert_eq!(d.pair_status().unwrap(), PairStatus::Waiting);
+    }
+
+    #[test]
+    fn toggles_light_preserve_neighbours() {
+        let (mut d, ee, _l) = rig(DpiGroup::A, vec![]);
+        put(&ee, 0xA9, &[7, 78, 0, 85, 9, 8, 0, 85, 0, 85]);
+        d.set_toggle(Toggle::MotionSync, true).unwrap();
+        d.set_toggle(Toggle::Ripple, true).unwrap();
+        assert_eq!(&ee.lock().unwrap()[0xA9..0xB3], &[7, 78, 1, 84, 9, 8, 0, 85, 1, 84]);
+        d.set_toggle(Toggle::MotionSync, false).unwrap();
+        assert_eq!(&ee.lock().unwrap()[0xAB..0xAD], &[0, 85]);
+        put(&ee, 0x4C, &[1, 84, 255, 86, 3, 82, 0, 85]);
+        d.set_dpi_light(2).unwrap();
+        assert_eq!(&ee.lock().unwrap()[0x4C..0x54], &[2, 83, 255, 86, 3, 82, 1, 84]);
+        d.set_dpi_light(0).unwrap();
+        assert_eq!(&ee.lock().unwrap()[0x4C..0x54], &[1, 84, 255, 86, 3, 82, 0, 85]);
+        assert!(d.set_dpi_light(3).is_err());
+    }
+
+    #[test]
+    fn buttons_read_write() {
+        let (mut d, ee, log) = rig(DpiGroup::A, vec![(0x0E, vec![2]), (0x12, vec![1, 0x0A]), (4, vec![87, 1, 0x0F, 0xA0])]);
+        put(&ee, 0x60, &[1, 1, 0, 84, 1, 0, 0, 84, 2, 1, 0, 82, 5, 0, 0, 80, 4, 20, 3, 58, 9, 255, 0, 77]);
+        put(&ee, 0xA9, &[4, 81, 1, 84, 6, 79, 0, 85, 1, 84]);
+        put(&ee, 0x4C, &[2, 83, 16, 69, 1, 84, 1, 84]);
+        let s = d.read_all().unwrap();
+        assert_eq!(s.buttons, vec![
+            ButtonAction::Mouse(MouseButton::Left),
+            ButtonAction::Disabled,
+            ButtonAction::DpiCycle,
+            ButtonAction::Other(vec![5, 0, 0]),
+            ButtonAction::Other(vec![4, 20, 3]),
+            ButtonAction::ProfileCycle,
+        ]);
+        assert_eq!((s.motion_sync, s.angle_snap, s.ripple), (Some(true), Some(false), Some(true)));
+        assert_eq!((s.profile, s.profile_count, s.dpi_light), (Some(2), 4, Some(2)));
+        log.lock().unwrap().clear();
+        d.set_button(0, &ButtonAction::Mouse(MouseButton::Left)).unwrap();
+        d.set_button(0, &ButtonAction::Disabled).unwrap();
+        d.set_button(0, &ButtonAction::DpiCycle).unwrap();
+        assert_eq!(
+            writes(&log),
+            vec![
+                hex("07 00 00 60 04 01 01 00 53 00 00 00 00 00 00 00"),
+                hex("07 00 00 60 04 01 00 00 54 00 00 00 00 00 00 00"),
+                hex("07 00 00 60 04 02 01 00 52 00 00 00 00 00 00 00"),
+            ]
+            .into_iter()
+            .map(|mut f: Vec<u8>| {
+                f[15] = checksum(&f.clone().try_into().unwrap());
+                f
+            })
+            .collect::<Vec<_>>()
+        );
+        let before = ee.lock().unwrap()[0x60..0x78].to_vec();
+        assert!(d.set_button(3, &ButtonAction::Other(vec![5, 0, 0])).is_err());
+        assert_eq!(ee.lock().unwrap()[0x64..0x78], before[4..]);
+        assert_eq!(&ee.lock().unwrap()[0x60..0x64], &[2, 1, 0, 82]);
     }
 
     #[test]
