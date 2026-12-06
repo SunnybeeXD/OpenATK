@@ -69,6 +69,17 @@ pub struct KeyboardState {
     pub read_errors: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeyInfo {
+    pub row: u8,
+    pub col: u8,
+    pub keycode: u16,
+    pub travel_mm: f32,
+    pub rt_on: bool,
+    pub press_mm: f32,
+    pub release_mm: f32,
+}
+
 pub trait KeyboardDriver {
     fn read_all(&mut self) -> Result<KeyboardState, String>;
     fn set_back_light(&mut self, effect: u8, speed: u8, rgb: [u8; 3], brightness: u8) -> Result<(), String>;
@@ -78,6 +89,8 @@ pub trait KeyboardDriver {
     fn rename_profile(&mut self, index: u8, name: &str) -> Result<(), String>;
     fn set_actuation_all(&mut self, mm: f32) -> Result<usize, String>;
     fn set_rapid_trigger_all(&mut self, on: bool, press_mm: f32, release_mm: f32) -> Result<usize, String>;
+    fn read_keys(&mut self) -> Result<Vec<KeyInfo>, String>;
+    fn set_keys(&mut self, keys: &[(u8, u8)], travel_mm: Option<f32>, rt: Option<(bool, f32, f32)>) -> Result<usize, String>;
     fn set_dead_zone(&mut self, mm_top: f32, mm_bottom: f32) -> Result<(), String>;
     fn calibration_start(&mut self) -> Result<(), String>;
     fn calibration_finish(&mut self) -> Result<(), String>;
@@ -143,11 +156,12 @@ pub struct Keyboard {
     travel_range: (f32, f32),
     rt_range: (f32, f32),
     live: Option<Vec<(u8, u8)>>,
+    keymap: Option<Vec<u8>>,
 }
 
 impl Keyboard {
     pub fn new(hid: Box<dyn Hid>, model: KbModel) -> Self {
-        Keyboard { hid, model, colorful: 0, travel_range: (0.1, 3.4), rt_range: (0.001, 3.4), live: None }
+        Keyboard { hid, model, colorful: 0, travel_range: (0.1, 3.4), rt_range: (0.001, 3.4), live: None, keymap: None }
     }
 
     fn xfer(&mut self, req: &[u8]) -> Result<Vec<u8>, String> {
@@ -193,12 +207,11 @@ impl Keyboard {
         self.xfer(&frame(CMD_SET, &a))
     }
 
-    fn live_keys(&mut self) -> Result<Vec<(u8, u8)>, String> {
-        if let Some(k) = &self.live {
+    fn keymap(&mut self) -> Result<Vec<u8>, String> {
+        if let Some(k) = &self.keymap {
             return Ok(k.clone());
         }
-        let (rows, cols) = (self.model.rows as usize, self.model.cols as usize);
-        let total = rows * cols * 2;
+        let total = self.model.rows as usize * self.model.cols as usize * 2;
         let mut buf = Vec::with_capacity(total);
         let mut off = 0;
         while off < total {
@@ -210,6 +223,16 @@ impl Keyboard {
             buf.extend_from_slice(&r[4..4 + len]);
             off += len;
         }
+        self.keymap = Some(buf.clone());
+        Ok(buf)
+    }
+
+    fn live_keys(&mut self) -> Result<Vec<(u8, u8)>, String> {
+        if let Some(k) = &self.live {
+            return Ok(k.clone());
+        }
+        let buf = self.keymap()?;
+        let (rows, cols) = (self.model.rows as usize, self.model.cols as usize);
         let all: Vec<(u8, u8)> = (0..rows * cols).map(|i| ((i / cols) as u8, (i % cols) as u8)).collect();
         let live: Vec<(u8, u8)> = all
             .iter()
@@ -419,6 +442,71 @@ impl KeyboardDriver for Keyboard {
         Ok(keys.len())
     }
 
+    fn read_keys(&mut self) -> Result<Vec<KeyInfo>, String> {
+        let keys = self.live_keys()?;
+        let map = self.keymap()?;
+        let cols = self.model.cols as usize;
+        let blank = map.iter().all(|b| *b == 0);
+        let (mut ok, mut last) = (0, String::new());
+        let mut out = Vec::with_capacity(keys.len());
+        for (r, c) in keys {
+            let i = (r as usize * cols + c as usize) * 2;
+            let code = if blank { 0x29 } else { be(&map, i) };
+            let mut k = KeyInfo { row: r, col: c, keycode: code, ..Default::default() };
+            match self.get(CH_TRAVEL_KEY, &[r, c]) {
+                Ok(v) => {
+                    k.travel_mm = mm_of(&v, 5);
+                    ok += 1;
+                }
+                Err(e) => last = e,
+            }
+            match self.get(CH_RT_KEY, &[r, c]) {
+                Ok(v) => {
+                    k.rt_on = at(&v, 5) != 0;
+                    k.release_mm = mm_of(&v, 6);
+                    k.press_mm = mm_of(&v, 8);
+                    ok += 1;
+                }
+                Err(e) => last = e,
+            }
+            out.push(k);
+        }
+        if ok == 0 && !out.is_empty() {
+            return Err(last);
+        }
+        Ok(out)
+    }
+
+    fn set_keys(&mut self, keys: &[(u8, u8)], travel_mm: Option<f32>, rt: Option<(bool, f32, f32)>) -> Result<usize, String> {
+        if keys.is_empty() {
+            return Err("no keys selected".into());
+        }
+        if travel_mm.is_none() && rt.is_none() {
+            return Err("nothing to write".into());
+        }
+        if keys.iter().any(|(r, c)| *r >= self.model.rows || *c >= self.model.cols) {
+            return Err("key position outside the matrix".into());
+        }
+        if let Some(mm) = travel_mm {
+            in_range(mm, self.travel_range.0, self.travel_range.1, "actuation")?;
+        }
+        if let Some((true, p, l)) = rt {
+            in_range(p, self.rt_range.0, self.rt_range.1, "press")?;
+            in_range(l, self.rt_range.0, self.rt_range.1, "release")?;
+        }
+        for (r, c) in keys {
+            if let Some(mm) = travel_mm {
+                let v = wire_mm(mm);
+                self.set(CH_TRAVEL_KEY, &[*r, *c, v[0], v[1]])?;
+            }
+            if let Some((on, p, l)) = rt {
+                let (p, l) = (wire_mm(p), wire_mm(l));
+                self.set(CH_RT_KEY, &[*r, *c, on as u8, l[0], l[1], p[0], p[1]])?;
+            }
+        }
+        Ok(keys.len())
+    }
+
     fn set_dead_zone(&mut self, mm_top: f32, mm_bottom: f32) -> Result<(), String> {
         in_range(mm_top, 0.0, 1.0, "top dead zone")?;
         in_range(mm_bottom, 0.0, 1.0, "bottom dead zone")?;
@@ -439,6 +527,8 @@ impl KeyboardDriver for Keyboard {
     }
 
     fn reset_keymap(&mut self) -> Result<(), String> {
+        self.keymap = None;
+        self.live = None;
         self.xfer(&frame(CMD_RESET_KEYMAP, &[])).map(|_| ())
     }
 
@@ -585,6 +675,62 @@ mod tests {
         k.set_rapid_trigger_all(false, 0.5, 0.5).unwrap();
         assert_eq!(last(&log), padded("03 96 07 00 00 00 01 f4 01 f4"));
         assert!(k.set_rapid_trigger_all(true, 5.0, 0.3).is_err());
+    }
+
+    fn keys_responder(req: &[u8]) -> Option<Vec<u8>> {
+        let mut r = req.to_vec();
+        match (req[0], req.get(2).copied().unwrap_or(0)) {
+            (0x12, _) if req[2] == 0 => r[4..10].copy_from_slice(&[0, 0x29, 0, 0, 0x01, 0x04]),
+            (0x12, _) => {}
+            (0x02, 0x03) => r[5..7].copy_from_slice(&[0x05, 0xdc]),
+            (0x02, 0x07) => r[5..10].copy_from_slice(&[(req[4] == 2) as u8, 0x01, 0x2c, 0x01, 0xf4]),
+            _ => {}
+        }
+        Some(r)
+    }
+
+    #[test]
+    fn read_keys_scripted_and_keymap_cached() {
+        let (mut k, log) = kb(keys_responder);
+        let keys = k.read_keys().unwrap();
+        assert_eq!(keys.len(), 2);
+        assert_eq!((keys[0].row, keys[0].col, keys[0].keycode), (0, 0, 0x29));
+        assert_eq!((keys[1].row, keys[1].col, keys[1].keycode), (0, 2, 0x104));
+        assert_eq!(keys[0].travel_mm, 1.5);
+        assert!(!keys[0].rt_on && keys[1].rt_on);
+        assert_eq!((keys[1].release_mm, keys[1].press_mm), (0.3, 0.5));
+        assert_eq!(log.lock().unwrap().iter().filter(|f| f[0] == 0x12).count(), 5);
+        assert_eq!(log.lock().unwrap().iter().filter(|f| f[0] == 2).map(|f| hex(f)).nth(1).unwrap(), padded("02 96 07 00 00"));
+        k.read_keys().unwrap();
+        assert_eq!(log.lock().unwrap().iter().filter(|f| f[0] == 0x12).count(), 5);
+    }
+
+    #[test]
+    fn read_keys_partial_and_total_failure() {
+        let (mut k, _) = kb(|req: &[u8]| if req[0] == 0x02 && req[2] == 0x07 { None } else { keys_responder(req) });
+        let keys = k.read_keys().unwrap();
+        assert_eq!(keys[0].travel_mm, 1.5);
+        assert!(!keys[0].rt_on && keys[0].press_mm == 0.0);
+        let (mut k, _) = kb(|req: &[u8]| if req[0] == 0x02 { None } else { keys_responder(req) });
+        assert!(k.read_keys().is_err());
+    }
+
+    #[test]
+    fn set_keys_frames_and_validation() {
+        let (mut k, log) = kb(keys_responder);
+        assert_eq!(k.set_keys(&[(0, 0), (0, 2)], Some(1.5), None).unwrap(), 2);
+        let n = log.lock().unwrap().len();
+        assert_eq!(hex(&log.lock().unwrap()[n - 2]), padded("03 96 03 00 00 05 dc"));
+        assert_eq!(last(&log), padded("03 96 03 00 02 05 dc"));
+        assert_eq!(k.set_keys(&[(0, 2)], None, Some((true, 0.5, 0.3))).unwrap(), 1);
+        assert_eq!(last(&log), padded("03 96 07 00 02 01 01 2c 01 f4"));
+        k.set_keys(&[(0, 2)], Some(2.0), Some((false, 0.5, 0.5))).unwrap();
+        assert_eq!(last(&log), padded("03 96 07 00 02 00 01 f4 01 f4"));
+        assert!(k.set_keys(&[], Some(1.0), None).is_err());
+        assert!(k.set_keys(&[(0, 0)], None, None).is_err());
+        assert!(k.set_keys(&[(9, 0)], Some(1.0), None).is_err());
+        assert!(k.set_keys(&[(0, 0)], Some(9.0), None).is_err());
+        assert!(k.set_keys(&[(0, 0)], None, Some((true, 9.0, 0.3))).is_err());
     }
 
     #[test]

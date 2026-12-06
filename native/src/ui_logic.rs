@@ -139,6 +139,57 @@ pub fn profile_label(index: usize, name: Option<&str>) -> String {
     }
 }
 
+pub fn keycode_label(code: u16) -> String {
+    if (0x51..=0x5F).contains(&(code >> 8)) {
+        return "Win Fn".into();
+    }
+    if code >> 8 != 0 {
+        return "Key".into();
+    }
+    let l = |s: &str| s.to_string();
+    match code as u8 {
+        c @ 0x04..=0x1D => ((b'A' + c - 4) as char).to_string(),
+        c @ 0x1E..=0x26 => ((b'1' + c - 0x1E) as char).to_string(),
+        0x27 => l("0"),
+        0x28 => l("Enter"),
+        0x29 => l("Esc"),
+        0x2A => l("Back Space"),
+        0x2B => l("Tab"),
+        0x2C => l("Space"),
+        0x2D => l("-"),
+        0x2E => l("="),
+        0x2F => l("["),
+        0x30 => l("]"),
+        0x31 | 0x32 => l("\\"),
+        0x33 => l(";"),
+        0x34 => l("'"),
+        0x35 => l("`"),
+        0x36 => l(","),
+        0x37 => l("."),
+        0x38 => l("/"),
+        0x39 => l("Caps Lock"),
+        c @ 0x3A..=0x45 => format!("F{}", c - 0x39),
+        0x46 => l("PrtSc"),
+        0x47 => l("ScrLk"),
+        0x48 => l("Pause"),
+        0x49 => l("Ins"),
+        0x4A => l("Home"),
+        0x4B => l("PgUp"),
+        0x4C => l("Del"),
+        0x4D => l("End"),
+        0x4E => l("PgDn"),
+        0x4F => l("Right"),
+        0x50 => l("Left"),
+        0x51 => l("Down"),
+        0x52 => l("Up"),
+        0xE0 | 0xE4 => l("Ctrl"),
+        0xE1 | 0xE5 => l("Shift"),
+        0xE2 | 0xE6 => l("Alt"),
+        0xE3 | 0xE7 => l("Win"),
+        _ => l("Key"),
+    }
+}
+
 pub fn clamp_name(s: &str) -> String {
     s.chars().take(KB_NAME_MAX).collect()
 }
@@ -187,6 +238,27 @@ mod tests {
         assert!(stages_dirty(&[800], 0, &[800], None));
         assert_eq!(battery_text(Some(80), Some(true)), "80% charging");
         assert_eq!(battery_text(None, None), "Battery unknown");
+    }
+
+    #[test]
+    fn key_labels() {
+        assert_eq!(keycode_label(0x04), "A");
+        assert_eq!(keycode_label(0x1D), "Z");
+        assert_eq!(keycode_label(0x1E), "1");
+        assert_eq!(keycode_label(0x26), "9");
+        assert_eq!(keycode_label(0x27), "0");
+        assert_eq!(keycode_label(0x29), "Esc");
+        assert_eq!(keycode_label(0x2A), "Back Space");
+        assert_eq!(keycode_label(0x39), "Caps Lock");
+        assert_eq!(keycode_label(0x3A), "F1");
+        assert_eq!(keycode_label(0x45), "F12");
+        assert_eq!(keycode_label(0x52), "Up");
+        assert_eq!(keycode_label(0xE1), "Shift");
+        assert_eq!(keycode_label(0xE3), "Win");
+        assert_eq!(keycode_label(0x5100), "Win Fn");
+        assert_eq!(keycode_label(0x5F04), "Win Fn");
+        assert_eq!(keycode_label(0x0104), "Key");
+        assert_eq!(keycode_label(0xFE), "Key");
     }
 
     #[test]
