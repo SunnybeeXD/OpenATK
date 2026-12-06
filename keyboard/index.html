@@ -481,6 +481,17 @@ select{width:100%}
         <label class="inline">Win Lock <input type="color" id="winColor" value="#ff0000"></label>
       </div>
     </div>
+
+    <div class="item hidden" id="clItem" style="margin-top:12px">
+      <div class="t">Custom per-key lighting</div>
+      <div class="d">Experimental, not tested on hardware. Press Read, pick a colour, then click keys to paint them (paint mode). Apply writes every key.</div>
+      <div class="gridbar" style="margin-top:12px">
+        <label class="inline">Paint colour <input type="color" id="clColor" value="#ff0000"></label>
+        <button class="btn ghost" id="clRead">Read</button>
+        <button class="btn" id="clApply" disabled>Apply</button>
+      </div>
+      <div id="clGrid" class="plain" style="margin-top:12px"></div>
+    </div>
   </section>
 
     <section class="panel hidden" data-panel="device">
@@ -659,6 +670,7 @@ const SW = { getBuf:4, setKey:5, supported:8, travel:9, keyTravel:10 };
 const SW_TRAVEL_MIN = 500, SW_TRAVEL_MAX = 10000;
 const fmtMm = v => { const t = Number(v.toFixed(2)); return Number.isInteger(t) ? t.toFixed(1) : String(t); };
 const SW_PER_FRAME = 23;
+const CL = { set: 32, get: 33, chunk: 126, size: 384, minFw: 2.1 };
 const SW_MIN_FW = { 'EDGE 60HE ULTIMATE': 1.35, 'ATK EDGE75': 1.11, 'ATK RS6 Ultra': 1.40 };
 const SW_CDN = 'https://bpcdn.atkgear.com/device/ossAssets/switches/';
 const SW_LIST = [
@@ -961,6 +973,32 @@ class Keyboard {
   }
   setKeyLight(key, color){
     return this.setCustom(CH.keyLight, [key, color[0], color[1], color[2]]);
+  }
+
+  async clGet(row, col, count){
+    const r = await this.send(CL.get, [0, row, col, count], CL.size);
+    if (r.length < CL.size) throw new Error('unexpected custom light reply');
+    return r.slice(5, 5 + 3 * count);
+  }
+  async clProbe(){
+    if (!(this.ver >= CL.minFw)) return false;
+    try { await this.clGet(0, 0, 1); return true; } catch { return false; }
+  }
+  async clRead(){
+    const total = this.rows * this.cols, out = new Uint8Array(total * 3);
+    for (let off = 0; off < total; off += CL.chunk){
+      const n = Math.min(CL.chunk, total - off);
+      out.set(await this.clGet(Math.floor(off / this.cols), off % this.cols, n), off * 3);
+    }
+    return out;
+  }
+  async clWrite(rgb){
+    const total = this.rows * this.cols;
+    if (rgb.length !== total * 3) throw new Error('wrong number of colours');
+    for (let off = 0; off < total; off += CL.chunk){
+      const n = Math.min(CL.chunk, total - off);
+      await this.send(CL.set, [0, Math.floor(off / this.cols), off % this.cols, n, ...rgb.slice(off * 3, (off + n) * 3)], CL.size);
+    }
   }
 
   async getKeyTravel(row, col){
@@ -1972,6 +2010,7 @@ async function readAll(){
 
   $('#sKeys').textContent = String(allLiveKeys().length);
   const pre = await probeExtras();
+  await probeCustomLight();
   await readPerKey();
   await readAdvanced();
   await readGamepad(pre.gp);
@@ -2210,6 +2249,56 @@ function gpMasked(i){
 function gpError(e){
   if (e?.message === 'read-back mismatch') toast('Keyboard did not keep the value, nothing changed', 1);
   else toast('Could not write, see activity log', 1);
+}
+
+let clColors = null, clBusy = false;
+
+function clRender(){
+  const host = $('#clGrid');
+  host.replaceChildren();
+  if (!clColors) return;
+  for (let r = 0; r < kb.rows; r++){
+    const rowEl = document.createElement('div');
+    rowEl.className = 'krow';
+    for (let c = 0; c < kb.cols; c++){
+      const i = cellIndex(r, c);
+      if (!keymap[i]) continue;
+      const [R, G, B] = clColors.slice(i * 3, i * 3 + 3);
+      const b = document.createElement('button');
+      b.className = 'key';
+      b.disabled = clBusy;
+      b.title = `row ${r}, col ${c}`;
+      b.style.background = `rgb(${R},${G},${B})`;
+      b.style.color = R * 0.3 + G * 0.6 + B * 0.1 > 140 ? '#111' : '#fff';
+      b.innerHTML = `<span>${keyLabel(keymap[i])}</span>`;
+      b.onclick = () => { clColors.set(hexToRgb($('#clColor').value), i * 3); clRender(); };
+      rowEl.appendChild(b);
+    }
+    if (rowEl.children.length) host.appendChild(rowEl);
+  }
+}
+
+function clSync(){
+  for (const id of ['#clColor', '#clRead']) $(id).disabled = clBusy;
+  $('#clApply').disabled = clBusy || !clColors;
+  for (const b of document.querySelectorAll('#clGrid .key')) b.disabled = clBusy;
+}
+
+async function clRun(label, fn){
+  clBusy = true; clSync();
+  try { await fn(); toast(label); }
+  catch (err){ log('er', 'LIGHT', err.message); toast('Could not complete, see activity log', 1); }
+  finally { clBusy = false; clSync(); clRender(); }
+}
+
+async function probeCustomLight(){
+  clColors = null; clBusy = false;
+  clRender(); clSync();
+  const ok = await kb.clProbe();
+  $('#clItem').classList.toggle('hidden', !ok);
+  if (!ok) return;
+  $('#clRead').onclick = () => clRun('Colours read', async () => { clColors = await kb.clRead(); });
+  $('#clApply').onclick = () => clRun('Colours applied', () => kb.clWrite(clColors));
 }
 
 function tabState(id, state){
@@ -2846,6 +2935,7 @@ function disconnected(){
   curTab = 'keys';
   $('#padTab').classList.add('hidden');
   $('#hyTab').classList.add('hidden');
+  $('#clItem').classList.add('hidden');
   $('#gpGone').classList.add('hidden');
   selected = new Set();
   keymap = [];
@@ -2887,6 +2977,7 @@ function makeDemoKeyboard(){
     sleep: 5, rate: 1, gp: { mode: 2, angle: [45, 45], square: [0, 0], extreme: [0, 0], ko: 0, en: 0, map: {},
       curves: [0, 1, 2, 3].map(() => [100, 0, 20, 142, 4, 85, 185, 8, 170, 228, 12, 255]) }, dz: [300, 300], hy: { ids: [1, 7, 8, 12, 25, 29, 33, 35], m: {} }, light: { effect: 6, speed: 128, color: [61, 220, 132], brightness: 80, colorful: 0 } };
   for (let i = 0; i < R * C; i++) if (keymap[i]) { st.travel[i] = 1500; st.rt[i] = { on: 0, press: 300, release: 300 }; }
+  st.cl = new Uint8Array(R * C * 3).map((_, i) => (i * 37) & 255);
   const dev = {
     vendorId: VID, productId: 0x10b0, productName: 'EDGE 60HE ULTIMATE', opened: false,
     collections: [{ usagePage: USAGE_PAGE, usage: USAGE }], oninputreport: null,
@@ -2896,6 +2987,13 @@ function makeDemoKeyboard(){
   const emit = raw => { const u = new Uint8Array(raw); dev.oninputreport && dev.oninputreport({ data: new DataView(u.buffer) }); };
   const u16 = (r, o, v) => { r[o] = (v >> 8) & 255; r[o + 1] = v & 255; };
   function reply(b){
+    if (b[0] === 0x20 || b[0] === 0x21){
+      const r = b.slice(0, 384), n = b[4], o = (b[2] * C + b[3]) * 3;
+      for (let k = 0; k < n * 3; k++){
+        if (b[0] === 0x20) st.cl[o + k] = b[5 + k]; else r[5 + k] = st.cl[o + k] ?? 0;
+      }
+      return emit(r);
+    }
     const r = b.slice(0, 32); while (r.length < 32) r.push(0);
     const cmd = b[0];
     if (cmd === 0x01){ r[1] = 0; r[2] = 12; }
