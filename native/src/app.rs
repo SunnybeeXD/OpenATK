@@ -447,7 +447,7 @@ mod win {
         fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
             self.poll();
             ctx.request_repaint_after(Duration::from_secs(1));
-            egui::SidePanel::left("devs").exact_width(210.0).show(ctx, |ui| {
+            egui::SidePanel::left("devs").exact_width(260.0).show(ctx, |ui| {
                 ui.add_space(6.0);
                 ui.label(RichText::new("OpenATK").strong().size(20.0));
                 ui.add_space(8.0);
@@ -463,12 +463,15 @@ mod win {
                         if r.name.is_empty() { d.product.clone() } else { r.name }
                     };
                     let on = self.selected.as_ref() == Some(d);
-                    ui.horizontal(|ui| {
+                    ui.group(|ui| {
+                        ui.set_width(ui.available_width());
                         ui.label(if on { RichText::new(name).strong() } else { RichText::new(name) });
-                        ui.weak(RichText::new(ul::device_tag(d.usage_page)).small());
-                        if ui.add_enabled(!on && !self.connecting, egui::Button::new("Connect")).clicked() {
-                            pick = Some(d.clone());
-                        }
+                        ui.horizontal(|ui| {
+                            ui.weak(RichText::new(ul::device_tag(d.usage_page)).small());
+                            if ui.add_enabled(!on && !self.connecting, egui::Button::new("Connect")).clicked() {
+                                pick = Some(d.clone());
+                            }
+                        });
                     });
                 }
                 if let Some(d) = pick {
