@@ -479,18 +479,16 @@ impl KbPane {
         if self.keys.is_empty() {
             ui.weak(if busy { "Reading keys..." } else { "No keys were read." });
         }
-        let (cols, size) = (self.s.cols as usize, egui::vec2(62.0, 54.0));
+        let (cols, unit) = (self.s.cols as usize, 50.0f32);
         let mut clicked = None;
         for r in 0..self.s.rows {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
                 for c in 0..cols as u8 {
                     let Some(k) = self.keys.iter().find(|k| k.row == r && k.col == c) else {
-                        if self.keys.iter().any(|k| k.row == r && k.col > c) {
-                            ui.allocate_space(size);
-                        }
                         continue;
                     };
+                    let size = egui::vec2(unit * key_units(k.keycode) - 4.0, 46.0);
                     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
                     let on = self.picked.contains(&(r, c));
                     let v = ui.visuals();
@@ -500,7 +498,7 @@ impl KbPane {
                     let p = ui.painter();
                     p.rect(rect, 4.0, fill, stroke, egui::StrokeKind::Inside);
                     let font = egui::FontId::proportional(11.0);
-                    p.text(rect.center_top() + egui::vec2(0.0, 8.0), egui::Align2::CENTER_CENTER, format!("{:.2}", k.travel_mm), font.clone(), weak);
+                    p.text(rect.center_top() + egui::vec2(0.0, 7.0), egui::Align2::CENTER_CENTER, format!("{:.2}", k.travel_mm), font.clone(), weak);
                     p.text(rect.center(), egui::Align2::CENTER_CENTER, ul::keycode_label(k.keycode), egui::FontId::proportional(13.0), text);
                     if k.rt_on {
                         p.text(rect.center_bottom() - egui::vec2(0.0, 8.0), egui::Align2::CENTER_CENTER, format!("{:.2}/{:.2}", k.press_mm, k.release_mm), egui::FontId::proportional(9.0), weak);
@@ -651,5 +649,20 @@ impl KbPane {
         if done {
             self.confirm = None;
         }
+    }
+}
+
+
+fn key_units(code: u16) -> f32 {
+    if code >> 8 != 0 {
+        return 1.0;
+    }
+    match code as u8 {
+        0x2A | 0x2B | 0x31 => if code as u8 == 0x2A { 2.0 } else { 1.5 },
+        0x39 => 1.75,
+        0x28 | 0xE1 => 2.25,
+        0xE0 | 0xE2 | 0xE3 => 1.25,
+        0x2C => 6.25,
+        _ => 1.0,
     }
 }
