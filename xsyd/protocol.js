@@ -249,6 +249,92 @@
         },
       };
     },
+    lightAreas: () => ({
+      b: [2, 8, 0], need: 4,
+      parse: r => {
+        const n = r[3];
+        if (n > 15 || 4 + 4 * n > r.length) throw new ReplyError(`Lighting area list claims ${n} entries`, r);
+        return Array.from({ length: n }, (_, i) => ({ index: r[4 + 4 * i], count: r[5 + 4 * i], rows: r[6 + 4 * i], cols: r[7 + 4 * i] }));
+      },
+    }),
+    lightDouble: () => ({ b: [2, 10, 0], need: 4, parse: r => r[3] !== 0 }),
+    lightSpecial: () => ({ b: [2, 11, 0], need: 4, parse: r => [1, 3, 5][r[3]] || 1 }),
+    lightGet: area => {
+      int(area, 0, 5, "Lighting area");
+      return {
+        b: [5, 1, area, 0], need: 10,
+        parse: r => ({ area: r[2], open: r[4], mode: r[5], luminance: r[6], speed: r[7], backward: r[8] === 1, color: r[9] }),
+      };
+    },
+    lightSet: (area, p) => {
+      int(area, 0, 5, "Lighting area");
+      int(p.open, 0, 3, "Lighting switch");
+      int(p.mode, 0, 255, "Effect");
+      int(p.luminance, 0, 100, "Brightness");
+      int(p.speed, 0, 100, "Speed");
+      int(p.color, 0, 7, "Colour slot");
+      return {
+        b: [5, 2, area, 0, p.open, p.mode, p.luminance, p.speed, p.backward ? 1 : 0, p.color], need: 2, write: true,
+        parse: r => r,
+      };
+    },
+    lightPaletteGet: area => {
+      int(area, 0, 5, "Lighting area");
+      return {
+        b: [5, 1, area, 1], need: 36,
+        parse: r => Array.from({ length: 8 }, (_, i) => ({ r: r[6 + 4 * i], g: r[5 + 4 * i], b: r[4 + 4 * i], h: r[7 + 4 * i] })),
+      };
+    },
+    lightPaletteSet: (area, list) => {
+      int(area, 0, 5, "Lighting area");
+      if (!Array.isArray(list) || list.length !== 8) throw new Error("The palette needs 8 colours");
+      const bytes = list.flatMap(c => [int(c.b, 0, 255, "Blue"), int(c.g, 0, 255, "Green"), int(c.r, 0, 255, "Red"), int(c.h || 0, 0, 255, "Hue byte")]);
+      return { b: [5, 2, area, 1, ...bytes], need: 2, write: true, parse: r => r };
+    },
+    lightFixGet: area => {
+      int(area, 0, 5, "Lighting area");
+      return { b: [5, 1, area, 2], need: 7, parse: r => ({ r: r[4], g: r[5], b: r[6] }) };
+    },
+    lightFixSet: (area, c) => {
+      int(area, 0, 5, "Lighting area");
+      return { b: [5, 2, area, 2, int(c.r, 0, 255, "Red"), int(c.g, 0, 255, "Green"), int(c.b, 0, 255, "Blue")], need: 2, write: true, parse: r => r };
+    },
+    lightSleepGet: () => ({ b: [2, 13, 1], need: 5, parse: r => u16(r, 3) }),
+    lightSleepSet: min => {
+      int(min, 0, 0xFFFF, "Lighting sleep");
+      return { b: [2, 13, 0, ...put16(min)], need: 5, write: true, parse: r => u16(r, 3) };
+    },
+    shakeGet: () => ({ b: [2, 16, 1], need: 4, parse: r => r[3] === 1 }),
+    shakeSet: on => ({ b: [2, 16, 0, on ? 1 : 0], need: 4, write: true, parse: r => r[3] === 1 }),
+    sleepGet: () => ({
+      b: [13, 3], need: 10,
+      parse: r => ({ shallow: (r[2] | (r[3] << 8) | (r[4] << 16) | (r[5] << 24)) >>> 0, deep: (r[6] | (r[7] << 8) | (r[8] << 16) | (r[9] << 24)) >>> 0 }),
+    }),
+    sleepSet: (shallow, deep) => {
+      int(shallow, 0, 0xFFFFFFFF, "Shallow sleep");
+      int(deep, 0, 0xFFFFFFFF, "Deep sleep");
+      const le = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+      return {
+        b: [13, 2, ...le(shallow), ...le(deep)], need: 10, write: true,
+        parse: r => ({ shallow: (r[2] | (r[3] << 8) | (r[4] << 16) | (r[5] << 24)) >>> 0, deep: (r[6] | (r[7] << 8) | (r[8] << 16) | (r[9] << 24)) >>> 0 }),
+      };
+    },
+    higherGet: (row, col) => {
+      int(row, 0, ROWS - 1, "Row");
+      int(col, 0, COLS - 1, "Column");
+      return {
+        b: [6, 1, row, col, 0], need: 5,
+        parse: r => {
+          if (r[2] !== row || r[3] !== col) throw say("Advanced key", `${r[2]}/${r[3]}`, `${row}/${col}`);
+          return parseHigher(r);
+        },
+      };
+    },
+    higherSet: (row, col, h) => {
+      int(row, 0, ROWS - 1, "Row");
+      int(col, 0, COLS - 1, "Column");
+      return packHigher(row, col, h).map(b => ({ b, need: 2, write: true, parse: r => r }));
+    },
     power: () => ({
       b: [13, 1], need: 5,
       parse: r => {
@@ -257,6 +343,69 @@
       },
     }),
   };
+
+  const HIGHER = ["None", "DKS", "MPT", "MT", "TGL", "END", "SOCD", "RS", "MDS", "TURBO"];
+  const SOCD = ["Cover", "Priority this key", "Priority other key", "Neutral"];
+
+  function parseHigher(r) {
+    const mode = r[4];
+    if (mode >= HIGHER.length) throw new ReplyError(`Unknown advanced key mode ${mode}`, r);
+    const out = { mode, name: HIGHER[mode] };
+    const k = i => u16(r, i);
+    if (mode === 1) Object.assign(out, { kcs: [k(5), k(7), k(9), k(11)], trps: [r[13], r[14], r[15], r[16]], dbs: [k(17), k(19)] });
+    else if (mode === 2) Object.assign(out, { kcs: [k(5), k(7), k(9)], dbs: [k(11), k(13), k(15)] });
+    else if (mode === 3) Object.assign(out, { kcs: [k(5), k(7)], time: k(9) });
+    else if (mode === 4) Object.assign(out, { kc: k(5), time: k(7) });
+    else if (mode === 5) Object.assign(out, { kcs: [k(5), k(7)], delay: k(9) });
+    else if (mode === 6) Object.assign(out, { row2: r[5], col2: r[6], kcs: [k(7), k(9)], delay: k(11), socd: r[13] });
+    else if (mode === 7) Object.assign(out, { row2: r[5], col2: r[6], kcs: [k(7), k(9)], delay: k(11) });
+    else if (mode === 8) {
+      const len = r[5];
+      if (len > 10) throw new ReplyError(`Multi-step key claims ${len} steps`, r);
+      out.len = len;
+      out.delay = k(6);
+      out.steps = Array.from({ length: 10 }, (_, i) => ({ row2: r[8 + 4 * i], col2: r[9 + 4 * i], kc: k(10 + 4 * i) }));
+    } else if (mode === 9) Object.assign(out, { row2: r[5], col2: r[6], kc: k(7), delay: k(9) });
+    return out;
+  }
+
+  function packHigher(row, col, h) {
+    const mode = h.mode;
+    int(mode, 0, HIGHER.length - 1, "Mode");
+    const head = (rr, cc) => [6, 2, rr, cc, mode];
+    const kc = (v, n) => put16(int(v, 0, 0xFFFF, n));
+    const u = (v, n) => put16(int(v, 0, 0xFFFF, n));
+    const b = (v, n) => int(v, 0, 255, n);
+    const list = (a, n, len) => { if (!Array.isArray(a) || a.length !== len) throw new Error(`${n} needs ${len} values`); return a; };
+    if (mode === 0) return [head(row, col)];
+    if (mode === 1) {
+      const kcs = list(h.kcs, "Keys", 4), tr = list(h.trps, "Trigger points", 4), db = list(h.dbs, "Dead bands", 2);
+      return [[...head(row, col), ...kcs.flatMap(v => kc(v, "Key")), ...tr.map(v => b(v, "Trigger point")), ...db.flatMap(v => u(v, "Dead band"))]];
+    }
+    if (mode === 2) {
+      const kcs = list(h.kcs, "Keys", 3), db = list(h.dbs, "Dead bands", 3);
+      return [[...head(row, col), ...kcs.flatMap(v => kc(v, "Key")), ...db.flatMap(v => u(v, "Dead band"))]];
+    }
+    if (mode === 3) return [[...head(row, col), ...list(h.kcs, "Keys", 2).flatMap(v => kc(v, "Key")), ...u(h.time, "Time")]];
+    if (mode === 4) return [[...head(row, col), ...kc(h.kc, "Key"), ...u(h.time, "Time")]];
+    if (mode === 5) return [[...head(row, col), ...list(h.kcs, "Keys", 2).flatMap(v => kc(v, "Key")), ...u(h.delay, "Delay")]];
+    if (mode === 6 || mode === 7) {
+      const r2 = b(h.row2, "Second row"), c2 = b(h.col2, "Second column");
+      if (r2 === row && c2 === col) throw new Error("The second key must be a different key");
+      const [a, z] = list(h.kcs, "Keys", 2);
+      const tail = [...u(h.delay, "Delay")];
+      if (mode === 7) return [[...head(row, col), r2, c2, ...kc(a, "Key"), ...kc(z, "Key"), ...tail], [...head(r2, c2), row, col, ...kc(z, "Key"), ...kc(a, "Key"), ...tail]];
+      int(h.socd, 0, 3, "SOCD mode");
+      const pair = [[0, 0], [1, 2], [2, 1], [3, 3]][h.socd];
+      return [[...head(row, col), r2, c2, ...kc(a, "Key"), ...kc(z, "Key"), ...tail, pair[0]], [...head(r2, c2), row, col, ...kc(z, "Key"), ...kc(a, "Key"), ...tail, pair[1]]];
+    }
+    if (mode === 8) {
+      const n = int(h.len, 0, 10, "Steps");
+      const st = list(h.steps, "Steps", 10);
+      return [[...head(row, col), n, ...u(h.delay, "Delay"), ...st.flatMap(s => [b(s.row2, "Row"), b(s.col2, "Column"), ...kc(s.kc, "Key")])]];
+    }
+    return [[...head(row, col), b(h.row2, "Second row"), b(h.col2, "Second column"), ...kc(h.kc, "Key"), ...u(h.delay, "Delay")]];
+  }
 
   function parsePerf(r) {
     if (r[4] > 2) throw new ReplyError(`Unknown trigger mode ${r[4]}`, r);
@@ -476,6 +625,15 @@
       this.layout = layouts[layoutKey(opts.layout)];
       this.codes = [0, 1, 2, 3].map(l => this.layout.map(row => Array.from({ length: COLS }, (_, i) => (l === 0 ? (row[i] ? row[i][0] : 0) : row[i] ? 1 : 0))));
       this.perf = new Map();
+      this.areas = [{ index: 0, count: 12, rows: 6, cols: 21 }, { index: 1, count: 6, rows: 1, cols: 8 }];
+      this.double = !!opts.double;
+      this.light = this.areas.map(() => ({ open: 1, mode: 2, luminance: 60, speed: 40, backward: 0, color: 0 }));
+      this.palette = this.areas.map(() => Array.from({ length: 8 }, (_, i) => [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255], [255, 0, 255], [255, 255, 255], [255, 128, 0]][i]));
+      this.fix = this.areas.map(() => [255, 255, 255]);
+      this.lightSleep = 10;
+      this.shake = 0;
+      this.sleep = [300, 1800];
+      this.higher = new Map();
     }
 
     addEventListener(t, f) { if (t === "inputreport") this.listeners.add(f); }
@@ -577,11 +735,48 @@
         r[19] = p.axis;
         r[20] = p.calibrate;
         r.set([...put16(p.axisV2Id), ...put16(p.axisRangeMax), ...put16(p.axisCoefficient)], 21);
+      } else if (k === 0x0208) {
+        r[3] = this.areas.length;
+        this.areas.forEach((a, i) => r.set([a.index, a.count, a.rows, a.cols], 4 + 4 * i));
+      } else if (k === 0x020A) r[3] = this.double ? 1 : 0;
+      else if (k === 0x020B) r[3] = 1;
+      else if (k === 0x0501 || k === 0x0502) {
+        const a = q[2], cfg = q[3];
+        if (a >= this.areas.length || cfg > 2) return null;
+        r[2] = a;
+        r[3] = cfg;
+        if (cfg === 0) {
+          const l = this.light[a];
+          if (k === 0x0502) Object.assign(l, { open: q[4], mode: q[5], luminance: q[6], speed: q[7], backward: q[8], color: q[9] });
+          r.set([l.open, l.mode, l.luminance, l.speed, l.backward, l.color], 4);
+        } else if (cfg === 1) {
+          if (k === 0x0502) for (let i = 0; i < 8; i++) this.palette[a][i] = [q[6 + 4 * i], q[5 + 4 * i], q[4 + 4 * i]];
+          this.palette[a].forEach(([cr, cg, cb], i) => r.set([cb, cg, cr, 0], 4 + 4 * i));
+        } else {
+          if (k === 0x0502) this.fix[a] = [q[4], q[5], q[6]];
+          r.set(this.fix[a], 4);
+        }
+      } else if (k === 0x020D) {
+        if (q[2] === 0) this.lightSleep = u16(q, 3);
+        r.set(put16(this.lightSleep), 3);
+      } else if (k === 0x0210) {
+        if (q[2] === 0) this.shake = q[3];
+        r[3] = this.shake;
+      } else if (k === 0x0D02 || k === 0x0D03) {
+        if (k === 0x0D02) this.sleep = [(q[2] | (q[3] << 8) | (q[4] << 16) | (q[5] << 24)) >>> 0, (q[6] | (q[7] << 8) | (q[8] << 16) | (q[9] << 24)) >>> 0];
+        this.sleep.forEach((v, i) => r.set([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255], 2 + 4 * i));
+      } else if (k === 0x0601) {
+        const saved = this.higher.get(q[2] * COLS + q[3]);
+        if (saved) r.set(saved.slice(2), 2);
+        else r.set([q[2], q[3], 0], 2);
+      } else if (k === 0x0602) {
+        this.higher.set(q[2] * COLS + q[3], Uint8Array.from(q));
+        r.set(q.slice(2), 2);
       } else if (k === 0x0D01) r.set([1, 0, this.battery], 2);
       else return null;
       return r;
     }
   }
 
-  root.XSYD = { FILTERS, hasCollection, pickCommand, CAT, RATES, LAYERS, ROWS, COLS, CONNECTIONS, MODES, SIZES, ReplyError, frame, req, keys, Driver, DemoDevice };
+  root.XSYD = { HIGHER, SOCD, FILTERS, hasCollection, pickCommand, CAT, RATES, LAYERS, ROWS, COLS, CONNECTIONS, MODES, SIZES, ReplyError, frame, req, keys, Driver, DemoDevice };
 })(typeof globalThis !== "undefined" ? globalThis : window);
