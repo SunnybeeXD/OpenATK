@@ -27,12 +27,13 @@ html.starting .startup{display:block}
 .foot{line-height:1.5}
 .gatenote{margin:0 0 16px}
 .seg.wrap2{display:flex}
+.gridbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .row2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
 .row2 input[type=text]{width:240px}
 .kmap{position:relative;margin:16px 0 6px;max-width:100%}
-.kk{position:absolute;display:flex;align-items:center;justify-content:center;padding:0 2px;border:1px solid var(--line2);border-radius:5px;background:var(--card);
-  color:var(--dim);font:500 10.5px/1.1 var(--mono);text-align:center;overflow:hidden;cursor:pointer;transition:border-color .12s,color .12s,background-color .12s}
-.kk:hover:not(:disabled){border-color:var(--dim);color:var(--ink)}
+.kk{position:absolute;display:flex;align-items:center;justify-content:center;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--card);
+  color:var(--ink);font:500 11.5px/1.2 var(--sans);text-align:center;overflow:hidden;cursor:pointer;transition:border-color .12s,color .12s,background-color .12s}
+.kk:hover:not(:disabled){border-color:var(--dimmer)}
 .kk[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:rgba(var(--acc-rgb),.14)}
 .kk.dim{opacity:.5}
 .kk:disabled{cursor:default;opacity:.4}
@@ -55,6 +56,17 @@ html.starting .startup{display:block}
 .busy #app aside .tabs{pointer-events:none}
 .seg button{flex:0 0 auto}
 #keyNote{margin-bottom:14px}
+.hero .art.reel{max-width:440px;margin-left:auto;margin-right:auto}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.swatch{width:34px;height:34px;border-radius:8px;border:2px solid var(--line2);cursor:pointer;padding:0}
+.swatch[aria-pressed=true]{border-color:var(--ink)}
+.swatch:disabled{cursor:default;opacity:.6}
+#advFields .fields{margin-top:12px}
+#advFields .sub{margin:14px 0 0;font:600 12px var(--mono);color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.count{margin-left:auto;font:400 12.5px var(--mono);color:var(--dim)}
+.cols{display:grid;gap:0 36px;align-items:start}
+.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1100px){.cols.two{grid-template-columns:1fr}}
 .logbar{display:flex;gap:9px;margin-top:12px}
 @media(max-width:820px){.row2 input[type=text]{width:100%}}
 </style>
@@ -71,12 +83,10 @@ html.starting .startup{display:block}
     <h1 id="headerName">XSYD keyboard</h1>
     <div class="status off" id="status">Not connected</div>
   </div>
+  <a class="btn ghost lead" href="../mouse/index.html" title="ATK mouse configurator"
+     style="display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 14 18" width="13" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x=".65" y=".65" width="12.7" height="16.7" rx="6.35"/><path d="M7 1.6v5" stroke-linecap="round"/></svg><span class="lbl">Mouse</span></a>
   <a class="btn ghost icon" href="https://github.com/SunnybeeXD/OpenATK" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-  <div class="head-actions">
-    <button class="btn ghost hidden" id="refresh" type="button">Refresh</button>
-    <button class="btn ghost hidden" id="disconnect" type="button">Disconnect</button>
-    <button class="btn" id="connect" type="button">Connect</button>
-  </div>
+  <button class="btn" id="connect" type="button">Connect</button>
 </header>
 
 <div class="notice error hidden" id="notice" role="status" aria-live="polite"></div>
@@ -87,13 +97,13 @@ html.starting .startup{display:block}
 <div class="startup" id="startup" role="status">Looking for your keyboard...</div>
 
 <div class="hero" id="hero">
-  <div class="art" style="width:260px"><img src="../assets/xsyd/keyboard.svg" alt=""></div>
+  <div class="art reel"><img src="../assets/xsyd/keyboard.svg" alt=""></div>
   <div class="kicker">WebHID configurator</div>
   <h2>Tune your XSYD-platform keyboard, right in the browser</h2>
   <p>Many keyboard brands are built on the same XSYD platform and share one web driver, so this page finds them by how they
      talk, not by model. Plug the keyboard in by cable, close the maker's web driver, then connect.</p>
   <button class="btn" id="connectHero" type="button">Connect keyboard</button><a class="demo" href="?demo=1" id="demoLink">Try a simulated keyboard</a>
-  <p class="hint">Use Chrome, Edge or Opera. This page was written from the public XSYD web driver and has not been tested on a real keyboard.
+  <p class="fine">Use Chrome, Edge or Opera. This page was written from the public XSYD web driver and has not been tested on a real keyboard.
      <a href="../docs/xsyd-keyboard-protocol.md">Protocol notes</a></p>
 </div>
 
@@ -101,35 +111,32 @@ html.starting .startup{display:block}
   <aside>
     <div class="devcard">
       <div class="art" id="devArt"><img src="../assets/xsyd/keyboard.svg" alt="XSYD keyboard"></div>
-      <div class="ident"><div class="t" id="devName">XSYD keyboard</div><div class="d" id="devInfo"></div></div>
-      <div class="gauges">
-        <div class="ring hidden" id="ringBatt">
-          <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="trk" cx="48" cy="48" r="38"/><circle id="sBattBar" cx="48" cy="48" r="38"/></svg>
-          <div class="mid"><div><div class="v batt-row" id="sBatt">-</div><div class="k">BATTERY</div></div></div>
-        </div>
-        <div class="minis">
-          <div class="mini"><div class="k">Polling</div><div class="v" id="sRate">-</div></div>
-          <div class="mini"><div class="k">Config</div><div class="v" id="sCfg">-</div></div>
-          <div class="mini"><div class="k">Link</div><div class="v" id="sLink">USB</div></div>
-        </div>
+      <div class="minis">
+        <div class="mini"><div class="k">Polling</div><div class="v" id="sRate">-</div></div>
+        <div class="mini"><div class="k">Firmware</div><div class="v" id="sFw">-</div></div>
+        <div class="mini"><div class="k">Config</div><div class="v" id="sCfg">-</div></div>
+        <div class="mini"><div class="k">Link</div><div class="v" id="sLink">USB</div></div>
+        <div class="mini hidden" id="miniBatt"><div class="k">Battery</div><div class="v" id="sBatt">-</div></div>
       </div>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Settings">
-      <button role="tab" data-tab="basics" aria-pressed="true" aria-selected="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Basics</button>
+      <button role="tab" data-tab="basics" aria-pressed="true" aria-selected="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Keyboard</button>
       <button role="tab" data-tab="keys" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 20 14" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x=".65" y=".65" width="18.7" height="12.7" rx="2"/><path d="M4 4.5h1M7 4.5h1M10 4.5h1M13 4.5h1M4 7.5h1M7 7.5h1M10 7.5h1M13 7.5h1M6.5 10.5h7" stroke-linecap="round"/></svg>Keys</button>
       <button role="tab" data-tab="mag" aria-pressed="false" aria-selected="false" id="magTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M5 17h14M7 21h10"/></svg>Magnetic</button>
       <button role="tab" data-tab="axis" aria-pressed="false" aria-selected="false" id="axisTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16"/><path d="m4 8 3-3 3 3M14 16l3 3 3-3"/></svg>Switches</button>
+      <button role="tab" data-tab="adv" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8Z"/></svg>Advanced</button>
+      <button role="tab" data-tab="light" aria-pressed="false" aria-selected="false" id="lightTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Lighting</button>
       <button role="tab" data-tab="device" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
     </nav>
     <label class="gate" for="allow"><span>Allow changes</span><input type="checkbox" class="sw" id="allow"></label>
-    <p class="foot">Off by default. Nothing on this page has been tried on a real keyboard. Not affiliated with XSYD or any keyboard maker.</p>
+    <p class="foot">Off by default. Untested on hardware. <a href="../mouse/index.html">Mouse configurator</a></p>
   </aside>
 
   <main>
     <div class="notice gatenote" id="gateNote">Changes are off, so this page only reads from the keyboard. Turn on Allow changes in the sidebar to edit anything.</div>
 
     <section class="panel" id="basics" role="tabpanel">
-      <div class="phead"><div><h2>Basics</h2><p>Report rate, system mode and config slots.</p></div></div>
+      <div class="phead"><div><h2>Keyboard</h2><p>Report rate, system mode and config slots.</p></div></div>
       <div class="item">
         <h3>Report rate</h3>
         <p>How often the keyboard reports to the computer. Only the rates this keyboard says it supports are listed.</p>
@@ -152,6 +159,21 @@ html.starting .startup{display:block}
           <button class="btn ghost" id="renameBtn" type="button" data-write>Rename slot</button>
         </div>
         <div class="note hidden" id="cfgNote"></div>
+      </div>
+      <div class="item row" id="shakeItem">
+        <div><div class="t">Anti-accidental touch</div>
+          <div class="d">Suppresses triggers from desk knocks and switch tolerance.</div>
+          <div class="note hidden" id="shakeNote"></div></div>
+        <input type="checkbox" class="sw" id="shakeOn" data-write aria-label="Anti-accidental touch">
+      </div>
+      <div class="item hidden" id="sleepItem">
+        <div class="t">Sleep after</div>
+        <div class="d">Idle time before the wireless keyboard dozes, then sleeps deeply, in minutes.</div>
+        <div class="row2">
+          <label class="inline">Doze <select class="sel" id="sleepShallow" data-write></select></label>
+          <label class="inline">Deep sleep <select class="sel" id="sleepDeep" data-write></select></label>
+        </div>
+        <div class="note hidden" id="sleepNote"></div>
       </div>
       <div class="item" id="powerItem">
         <h3>Battery and connection</h3>
@@ -192,7 +214,7 @@ html.starting .startup{display:block}
 
     <section class="panel hidden" id="mag" role="tabpanel">
       <div class="phead"><div><h2>Magnetic</h2><p>Travel and rapid trigger settings, key by key.</p></div></div>
-      <div class="row2" style="margin-top:0">
+      <div class="gridbar">
         <button class="btn ghost" id="selAll" type="button">Select all keys</button>
         <button class="btn ghost" id="selNone" type="button">Clear selection</button>
         <span class="note" style="margin:0">Click a key to read it. Shift or Ctrl click adds more keys.</span>
@@ -212,7 +234,7 @@ html.starting .startup{display:block}
     <section class="panel hidden" id="axis" role="tabpanel">
       <div class="phead"><div><h2>Switches</h2><p>Which switch each key is told it has. This sets how the keyboard scales key travel.</p></div></div>
       <div class="notice">The vendor's named switch list (brands, models and ranges) lives on their server and is not included here. This page only works with what the keyboard itself reports. After a switch change the keys are marked uncalibrated. Calibration is not implemented here, so calibrate them with the vendor tool.</div>
-      <div class="row2">
+      <div class="gridbar">
         <button class="btn ghost" id="axSelAll" type="button">Select all keys</button>
         <button class="btn ghost" id="axSelNone" type="button">Clear selection</button>
         <span class="note" style="margin:0">Click a key to read it. Shift or Ctrl click adds more. The last clicked key is the copy source.</span>
@@ -252,6 +274,66 @@ html.starting .startup{display:block}
       </div>
     </section>
 
+    <section class="panel hidden" id="adv" role="tabpanel">
+      <div class="phead"><div><h2>Advanced keys</h2><p>Two-key and multi-function behaviours. Pick a key, choose a type, then set it.</p></div></div>
+      <div class="gridbar">
+        <button class="btn ghost" id="advScan" type="button">Scan all keys</button>
+        <span class="count" id="advCount"></span>
+      </div>
+      <div class="kmap" id="advMap"></div>
+      <div class="note" id="advNote">Keys with an advanced behaviour show its type. Scanning reads every key once. The time and delay values are shown as the keyboard stores them, the unit is not confirmed.</div>
+      <div class="item" id="advEditor">
+        <h3 id="advTitle">No key selected</h3>
+        <div class="seg" id="advMode" aria-label="Advanced key type"></div>
+        <div id="advFields"></div>
+        <div class="note hidden" id="advErr"></div>
+        <div class="row2">
+          <button class="btn" id="advApply" type="button" data-write>Set on this key</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="light" role="tabpanel">
+      <div class="phead"><div><h2>Lighting</h2><p>Backlight effect, brightness, colours and sleep.</p></div></div>
+      <div class="seg hidden" id="areaSeg" aria-label="Lighting area"></div>
+      <div class="note hidden" id="lightNote"></div>
+      <div class="cols two" id="lightCols">
+        <div class="item">
+          <div class="t">Effect</div>
+          <div class="d" id="lightSwitchText">Turn the lighting on or off, then pick an effect.</div>
+          <div class="row2" id="lightSwitches">
+            <label class="inline"><input type="checkbox" class="sw" id="lightOn" data-write> On</label>
+            <label class="inline hidden" id="lightUpRow"><input type="checkbox" class="sw" id="lightUp" data-write> Upper half</label>
+            <label class="inline hidden" id="lightDownRow"><input type="checkbox" class="sw" id="lightDown" data-write> Lower half</label>
+          </div>
+          <div class="seg" id="effectSeg" aria-label="Effect"></div>
+          <div class="slider"><span class="lbl">Brightness</span><input type="range" id="lightLum" min="0" max="100" step="1" data-write><output id="lightLumOut">0</output></div>
+          <div class="slider"><span class="lbl">Speed</span><input type="range" id="lightSpeed" min="0" max="100" step="1" data-write><output id="lightSpeedOut">0</output></div>
+          <label class="inline" style="margin-top:12px"><input type="checkbox" class="sw" id="lightBack" data-write> Reverse direction</label>
+        </div>
+        <div class="item">
+          <div class="t">Colours</div>
+          <div class="d">Eight colour slots. Click one to use it for the effect, and change it with the picker.</div>
+          <div class="swatches" id="swatches"></div>
+          <div class="row2">
+            <label class="inline">Colour <input type="color" id="slotColor" data-write></label>
+            <button class="btn ghost" id="slotSave" type="button" data-write>Save colour</button>
+          </div>
+          <div class="t" style="margin-top:22px">Colour balance</div>
+          <div class="d">Scales red, green and blue to correct for the LEDs. 255 is full.</div>
+          <div class="slider"><span class="lbl">Red</span><input type="range" id="fixR" min="0" max="255" step="1" data-write><output id="fixROut">0</output></div>
+          <div class="slider"><span class="lbl">Green</span><input type="range" id="fixG" min="0" max="255" step="1" data-write><output id="fixGOut">0</output></div>
+          <div class="slider"><span class="lbl">Blue</span><input type="range" id="fixB" min="0" max="255" step="1" data-write><output id="fixBOut">0</output></div>
+        </div>
+      </div>
+      <div class="item" id="lightSleepItem">
+        <div class="t">Lighting sleep</div>
+        <div class="d">Turns the lighting off after the keyboard has been idle for this long.</div>
+        <div class="seg" id="lightSleepSeg" aria-label="Lighting sleep"></div>
+        <div class="note hidden" id="lightSleepNote"></div>
+      </div>
+    </section>
+
     <section class="panel hidden" id="device" role="tabpanel">
       <div class="phead"><div><h2>Device</h2><p>What the keyboard reports about itself.</p></div></div>
       <div class="item">
@@ -266,7 +348,7 @@ html.starting .startup{display:block}
         </div>
       </div>
       <div class="item"><table class="kv" id="kv"></table>
-        <div class="row2"><button class="btn ghost" id="refreshDetails" type="button">Refresh from device</button></div></div>
+        <div class="gridbar"><button class="btn ghost" id="refreshDetails" type="button">Refresh</button><button class="btn ghost hidden" id="disconnect" type="button">Disconnect</button></div></div>
       <div class="item">
         <h3>Not supported yet</h3>
         <p>The keyboard may have these, but the protocol for them is not decoded, so this page never writes them.</p>
@@ -282,7 +364,6 @@ html.starting .startup{display:block}
   </main>
 </div>
 
-<footer class="footer" style="margin-top:22px">OpenATK is an independent project. <a href="../index.html">Back to OpenATK</a></footer>
 </div>
 
 <div class="modal hidden" id="askModal" role="dialog" aria-modal="true" aria-labelledby="askTitle">
@@ -543,6 +624,23 @@ async function loadAll() {
   });
   S.rtMin = null;
   if (S.feat.switches.magnetic) await sec("Trigger precision", async () => { S.rtMin = await d.run(R.rtPrecision()); });
+  S.shake = null;
+  await sec("Anti-accidental touch", async () => { S.shake = await d.run(R.shakeGet()); });
+  S.sleep = null;
+  if (S.feat.connections.g24 || S.feat.connections.ble) await sec("Sleep", async () => { S.sleep = await d.run(R.sleepGet()); });
+  S.hk = new Map();
+  S.hkSel = null;
+  S.hkDraft = null;
+  S.light = null;
+  if (S.feat.basic.rgb) await sec("Lighting", async () => {
+    const areas = await d.run(R.lightAreas());
+    if (!areas.length) return;
+    let double = false;
+    try { double = await d.run(R.lightDouble()); } catch (e) { S.fail["Double lighting"] = e.message; }
+    S.light = { areas, double, cur: 0, base: {}, pal: {}, fix: {}, slot: 0, sleep: null };
+    await loadLight(0);
+    try { S.light.sleep = await d.run(R.lightSleepGet()); } catch (e) { S.fail["Lighting sleep"] = e.message; }
+  });
   await sec("Key layout", async () => {
     await loadStyle();
     await loadLayer(S.layer);
@@ -572,7 +670,7 @@ function drawMap(box, o) {
   const maxX = Math.max(...cells.map(k => k.x + k.w));
   const maxY = Math.max(...cells.map(k => k.y + k.h));
   const avail = box.parentElement.clientWidth || 640;
-  const u = Math.max(18, Math.min(48, Math.floor(avail / maxX)));
+  const u = Math.max(18, Math.min(64, Math.floor(avail / maxX)));
   box.style.width = Math.ceil(maxX * u) + "px";
   box.style.height = Math.ceil(maxY * u) + "px";
   box.replaceChildren(...cells.map(k => {
@@ -601,20 +699,18 @@ function drawMap(box, o) {
 
 function renderStats() {
   $("#headerName").textContent = displayName();
-  $("#devName").textContent = displayName();
   applyLook();
   const i = S.info;
-  $("#devInfo").textContent = DEMO ? "Simulated device" : `Board ${K.hex4(i.boardId >> 16)}${(i.boardId & 0xFFFF).toString(16).toUpperCase().padStart(4, "0")} / firmware ${i.app}`;
+  $("#sFw").textContent = DEMO ? "demo" : i.app;
   $("#sRate").textContent = S.rate != null ? U.RATES[S.rate] : "-";
   $("#sCfg").textContent = S.cfg != null && S.names[S.cfg] ? S.names[S.cfg] : "-";
   const link = S.power ? U.CONNECTIONS[S.power.mode] : features().con.join(" / ") || "-";
   $("#sLink").textContent = link;
-  const ring = $("#ringBatt");
+  const ring = $("#miniBatt");
   const pct = S.power && S.power.battery;
   ring.classList.toggle("hidden", pct == null);
   if (pct != null) {
     $("#sBatt").textContent = pct + "%" + (S.power.charging ? " charging" : "");
-    $("#sBattBar").style.strokeDashoffset = 238.76 * (1 - Math.min(100, pct) / 100);
   }
   $("#magTab").classList.toggle("hidden", !S.feat.switches.magnetic);
   $("#axisTab").classList.toggle("hidden", !S.feat.switches.magnetic);
@@ -951,11 +1047,332 @@ function renderDevice() {
   $("#missing").replaceChildren(...m.map(([a, b]) => { const li = el("li"); li.append(el("b", null, a), document.createTextNode(": " + b)); return li; }));
 }
 
+const SLEEP_MIN = [1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 120];
+const LIGHT_SLEEP = [[1, "1 min"], [2, "2 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [20, "20 min"], [25, "25 min"], [30, "30 min"], [45, "45 min"], [60, "60 min"], [120, "120 min"], [0, "Never"]];
+
+async function loadLight(i) {
+  const L = S.light, a = L.areas[i].index;
+  L.cur = i;
+  L.base[a] = await S.drv.run(R.lightGet(a));
+  L.pal[a] = await S.drv.run(R.lightPaletteGet(a));
+  L.fix[a] = await S.drv.run(R.lightFixGet(a));
+}
+
+function lightOpenValue(L, a, up, down, on) {
+  if (L.double && a === 0) return up && down ? 3 : up ? 2 : down ? 1 : 0;
+  return on ? 1 : 0;
+}
+
+function lightWrite(label, patch) {
+  op(label, async () => {
+    const L = S.light, a = L.areas[L.cur].index, b = { ...L.base[a], ...patch };
+    await S.drv.run(R.lightSet(a, b));
+    L.base[a] = await S.drv.run(R.lightGet(a));
+  }, true);
+}
+
+const hex6 = c => "#" + [c.r, c.g, c.b].map(v => v.toString(16).padStart(2, "0")).join("");
+const rgbOf = h => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
+
+function renderLight() {
+  const L = S.light;
+  $("#lightTab").classList.toggle("hidden", !L);
+  if (!L) return;
+  const ai = L.cur, a = L.areas[ai].index, base = L.base[a], pal = L.pal[a], fix = L.fix[a];
+  const names = L.areas.map(x => x.index === 0 ? "Keyboard" : "Decor " + x.index);
+  $("#areaSeg").classList.toggle("hidden", L.areas.length < 2);
+  seg($("#areaSeg"), L.areas.map((x, i) => [i, names[i]]), ai, i => {
+    if (i !== L.cur) op("Read lighting", async () => { await loadLight(i); });
+  });
+  const dbl = L.double && a === 0;
+  $("#lightOn").closest("label").classList.toggle("hidden", dbl);
+  $("#lightUpRow").classList.toggle("hidden", !dbl);
+  $("#lightDownRow").classList.toggle("hidden", !dbl);
+  $("#lightOn").checked = base.open !== 0;
+  $("#lightUp").checked = base.open === 2 || base.open === 3;
+  $("#lightDown").checked = base.open === 1 || base.open === 3;
+  seg($("#effectSeg"), Array.from({ length: L.areas[ai].count }, (_, i) => [i, "Effect " + (i + 1)]), base.mode, v => {
+    if (v !== base.mode) lightWrite("Lighting effect", { mode: v });
+  }, true);
+  $("#lightLum").value = base.luminance;
+  $("#lightLumOut").textContent = base.luminance;
+  $("#lightSpeed").value = base.speed;
+  $("#lightSpeedOut").textContent = base.speed;
+  $("#lightBack").checked = base.backward;
+  $("#swatches").replaceChildren(...pal.map((c, i) => {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.style.background = hex6(c);
+    b.title = `Slot ${i + 1} ${hex6(c)}`;
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-pressed", String(i === base.color));
+    b.dataset.write = "";
+    b.onclick = () => { L.slot = i; if (i !== base.color) lightWrite("Colour slot", { color: i }); else renderLight(); };
+    return b;
+  }));
+  const slot = Math.min(L.slot, 7);
+  $("#slotColor").value = hex6(pal[slot]);
+  $("#slotSave").textContent = `Save colour for slot ${slot + 1}`;
+  ["R", "G", "B"].forEach(k => {
+    const v = fix[k.toLowerCase()];
+    $("#fix" + k).value = v;
+    $("#fix" + k + "Out").textContent = v;
+  });
+  const ls = $("#lightSleepItem");
+  ls.classList.toggle("hidden", L.sleep == null && !S.fail["Lighting sleep"]);
+  failNote($("#lightSleepNote"), "Lighting sleep");
+  const cur = L.sleep, items = LIGHT_SLEEP.some(x => x[0] === cur) || cur == null ? LIGHT_SLEEP : [...LIGHT_SLEEP, [cur, cur + " min"]];
+  seg($("#lightSleepSeg"), items, cur, v => {
+    if (v !== L.sleep) op("Lighting sleep", async () => { L.sleep = await S.drv.run(R.lightSleepSet(v)); }, true);
+  }, true);
+  failNote($("#lightNote"), "Lighting");
+}
+
+$("#lightOn").onchange = e => { const L = S.light; lightWrite("Lighting switch", { open: lightOpenValue(L, L.areas[L.cur].index, false, false, e.target.checked) }); };
+const dblChange = () => { const L = S.light; lightWrite("Lighting switch", { open: lightOpenValue(L, 0, $("#lightUp").checked, $("#lightDown").checked) }); };
+$("#lightUp").onchange = dblChange;
+$("#lightDown").onchange = dblChange;
+$("#lightLum").oninput = e => { $("#lightLumOut").textContent = e.target.value; };
+$("#lightSpeed").oninput = e => { $("#lightSpeedOut").textContent = e.target.value; };
+$("#lightLum").onchange = e => lightWrite("Brightness", { luminance: Number(e.target.value) });
+$("#lightSpeed").onchange = e => lightWrite("Speed", { speed: Number(e.target.value) });
+$("#lightBack").onchange = e => lightWrite("Direction", { backward: e.target.checked });
+$("#slotSave").onclick = () => op("Colour slot", async () => {
+  const L = S.light, a = L.areas[L.cur].index, pal = L.pal[a].map(c => ({ ...c }));
+  Object.assign(pal[L.slot], rgbOf($("#slotColor").value));
+  await S.drv.run(R.lightPaletteSet(a, pal));
+  L.pal[a] = await S.drv.run(R.lightPaletteGet(a));
+}, true);
+["R", "G", "B"].forEach(k => {
+  $("#fix" + k).oninput = e => { $("#fix" + k + "Out").textContent = e.target.value; };
+  $("#fix" + k).onchange = () => op("Colour balance", async () => {
+    const L = S.light, a = L.areas[L.cur].index;
+    await S.drv.run(R.lightFixSet(a, { r: Number($("#fixR").value), g: Number($("#fixG").value), b: Number($("#fixB").value) }));
+    L.fix[a] = await S.drv.run(R.lightFixGet(a));
+  }, true);
+});
+
+function renderExtras() {
+  const si = $("#shakeItem");
+  si.classList.toggle("hidden", S.shake == null && !S.fail["Anti-accidental touch"]);
+  $("#shakeOn").checked = !!S.shake;
+  failNote($("#shakeNote"), "Anti-accidental touch");
+  const sl = $("#sleepItem");
+  sl.classList.toggle("hidden", S.sleep == null && !S.fail["Sleep"]);
+  failNote($("#sleepNote"), "Sleep");
+  if (S.sleep) {
+    for (const [id, key] of [["#sleepShallow", "shallow"], ["#sleepDeep", "deep"]]) {
+      const v = S.sleep[key], list = SLEEP_MIN.includes(v) ? SLEEP_MIN : [...SLEEP_MIN, v].sort((x, y) => x - y);
+      const sel = $(id);
+      sel.replaceChildren(...list.map(m => { const o = el("option", null, m + " min"); o.value = String(m); return o; }));
+      sel.value = String(v);
+    }
+  }
+}
+$("#shakeOn").onchange = e => op("Anti-accidental touch", async () => { S.shake = await S.drv.run(R.shakeSet(e.target.checked)); }, true);
+const sleepChange = () => op("Sleep", async () => { S.sleep = await S.drv.run(R.sleepSet(Number($("#sleepShallow").value), Number($("#sleepDeep").value))); }, true);
+$("#sleepShallow").onchange = sleepChange;
+$("#sleepDeep").onchange = sleepChange;
+
+const hkId = (r, c) => r * U.COLS + c;
+const keyName = (r, c) => { const code = S.codes[0]?.[r]?.[c]; return code == null ? "?" : K.describe(code); };
+
+async function hkRead(r, c) {
+  const h = await S.drv.run(R.higherGet(r, c));
+  S.hk.set(hkId(r, c), h);
+  return h;
+}
+
+function hkBlank(mode, r, c) {
+  const cur = S.codes[0]?.[r]?.[c] || 4;
+  const other = mapCells().find(k => k.kind === "key" && !(k.r === r && k.c === c) && S.codes[0]?.[k.r]?.[k.c] > 1) || { r, c };
+  const oc = S.codes[0]?.[other.r]?.[other.c] || 4;
+  const o = { mode };
+  if (mode === 1) Object.assign(o, { kcs: [cur, cur, cur, cur], trps: [10, 20, 30, 40], dbs: [100, 100] });
+  else if (mode === 2) Object.assign(o, { kcs: [cur, cur, cur], dbs: [500, 1500, 2500] });
+  else if (mode === 3) Object.assign(o, { kcs: [cur, cur], time: 200 });
+  else if (mode === 4) Object.assign(o, { kc: cur, time: 200 });
+  else if (mode === 5) Object.assign(o, { kcs: [cur, cur], delay: 100 });
+  else if (mode === 6) Object.assign(o, { row2: other.r, col2: other.c, kcs: [cur, oc], delay: 0, socd: 1 });
+  else if (mode === 7) Object.assign(o, { row2: other.r, col2: other.c, kcs: [cur, oc], delay: 0 });
+  else if (mode === 8) Object.assign(o, { len: 2, delay: 10, steps: Array.from({ length: 10 }, () => ({ row2: r, col2: c, kc: cur })) });
+  else if (mode === 9) Object.assign(o, { row2: r, col2: c, kc: cur, delay: 50 });
+  return o;
+}
+
+function keyPicker(code, on) {
+  const sel = el("select", "sel");
+  sel.dataset.write = "";
+  const seen = new Set();
+  for (const [g, list] of Object.entries(K.groups)) {
+    const og = el("optgroup");
+    og.label = g;
+    for (const c of list) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      const o = el("option", null, K.describe(c));
+      o.value = String(c);
+      og.append(o);
+    }
+    sel.append(og);
+  }
+  if (!seen.has(code)) {
+    const o = el("option", null, `${K.describe(code)} ${K.hex4(code)}`);
+    o.value = String(code);
+    sel.prepend(o);
+  }
+  sel.value = String(code);
+  sel.onchange = () => on(Number(sel.value));
+  return sel;
+}
+
+function posPicker(r, c, on) {
+  const sel = el("select", "sel");
+  sel.dataset.write = "";
+  for (const k of mapCells().filter(x => x.kind === "key")) {
+    const o = el("option", null, `${keyName(k.r, k.c)} (row ${k.r}, col ${k.c})`);
+    o.value = `${k.r},${k.c}`;
+    sel.append(o);
+  }
+  sel.value = `${r},${c}`;
+  sel.onchange = () => { const [a, b] = sel.value.split(",").map(Number); on(a, b); };
+  return sel;
+}
+
+function numField(label, value, min, max, on, step = 1) {
+  const l = el("label");
+  l.append(document.createTextNode(label));
+  const i = el("input", "num");
+  i.type = "number";
+  i.min = min;
+  i.max = max;
+  i.step = step;
+  i.value = value;
+  i.dataset.write = "";
+  i.onchange = () => on(Number(i.value));
+  l.append(i);
+  return l;
+}
+
+function fieldRow(...nodes) {
+  const d = el("div", "fields");
+  d.append(...nodes);
+  return d;
+}
+
+function labelled(text, node) {
+  const l = el("label");
+  l.append(document.createTextNode(text), node);
+  return l;
+}
+
+function renderAdvFields(h, r, c) {
+  const box = $("#advFields");
+  if (h.mode === 0) {
+    box.replaceChildren(el("p", "note", "No advanced behaviour. The key just sends its assigned code."));
+    return;
+  }
+  const rerender = () => renderAdvFields(h, r, c);
+  const kcs = (names, arr) => fieldRow(...names.map((n, i) => labelled(n, keyPicker(arr[i], v => { arr[i] = v; }))));
+  const parts = [];
+  if (h.mode === 1) {
+    parts.push(kcs(["Key 1", "Key 2", "Key 3", "Key 4"], h.kcs));
+    parts.push(fieldRow(...h.trps.map((t, i) => numField(`Trigger point ${i + 1}`, t, 0, 255, v => { h.trps[i] = v; }))));
+    parts.push(fieldRow(...h.dbs.map((t, i) => numField(`Dead band ${i + 1} (mm)`, t / 1000, 0, 65, v => { h.dbs[i] = Math.round(v * 1000); }, 0.001))));
+  } else if (h.mode === 2) {
+    parts.push(kcs(["Key 1", "Key 2", "Key 3"], h.kcs));
+    parts.push(fieldRow(...h.dbs.map((t, i) => numField(`Depth ${i + 1} (mm)`, t / 1000, 0, 65, v => { h.dbs[i] = Math.round(v * 1000); }, 0.001))));
+  } else if (h.mode === 3) {
+    parts.push(fieldRow(labelled("Tap sends", keyPicker(h.kcs[0], v => { h.kcs[0] = v; })), labelled("Hold sends", keyPicker(h.kcs[1], v => { h.kcs[1] = v; })), numField("Hold time", h.time, 0, 65535, v => { h.time = v; })));
+  } else if (h.mode === 4) {
+    parts.push(fieldRow(labelled("Sends", keyPicker(h.kc, v => { h.kc = v; })), numField("Hold time", h.time, 0, 65535, v => { h.time = v; })));
+  } else if (h.mode === 5) {
+    parts.push(fieldRow(labelled("First", keyPicker(h.kcs[0], v => { h.kcs[0] = v; })), labelled("Second", keyPicker(h.kcs[1], v => { h.kcs[1] = v; })), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
+  } else if (h.mode === 6 || h.mode === 7) {
+    parts.push(fieldRow(labelled("Other key", posPicker(h.row2, h.col2, (a, b) => { h.row2 = a; h.col2 = b; h.kcs[1] = S.codes[0]?.[a]?.[b] || h.kcs[1]; rerender(); }))));
+    parts.push(fieldRow(labelled(`${keyName(r, c)} sends`, keyPicker(h.kcs[0], v => { h.kcs[0] = v; })), labelled(`${keyName(h.row2, h.col2)} sends`, keyPicker(h.kcs[1], v => { h.kcs[1] = v; })), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
+    if (h.mode === 6) {
+      const sg = el("div", "seg");
+      seg(sg, U.SOCD.map((n, i) => [i, n]), h.socd, v => { h.socd = v; rerender(); }, true);
+      parts.push(sg);
+      parts.push(el("p", "note", "Applies to this key and the other key as a pair, so both are written."));
+    } else parts.push(el("p", "note", "Written to both keys as a pair."));
+  } else if (h.mode === 8) {
+    parts.push(fieldRow(numField("Steps used (0 to 10)", h.len, 0, 10, v => { h.len = v; }), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
+    h.steps.forEach((st, i) => {
+      parts.push(el("p", "sub", `Step ${i + 1}`));
+      parts.push(fieldRow(labelled("Key position", posPicker(st.row2, st.col2, (a, b) => { st.row2 = a; st.col2 = b; })), labelled("Sends", keyPicker(st.kc, v => { st.kc = v; }))));
+    });
+  } else if (h.mode === 9) {
+    parts.push(fieldRow(labelled("Key position", posPicker(h.row2, h.col2, (a, b) => { h.row2 = a; h.col2 = b; })), labelled("Sends", keyPicker(h.kc, v => { h.kc = v; })), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
+  }
+  box.replaceChildren(...parts);
+  applyGate();
+}
+
+function renderAdv() {
+  const sel = S.hkSel;
+  drawMap($("#advMap"), {
+    label: k => {
+      const h = S.hk.get(hkId(k.r, k.c));
+      const code = S.codes[0]?.[k.r]?.[k.c];
+      if (h && h.mode) return { text: h.name, title: `${keyName(k.r, k.c)}: ${h.name}  row ${k.r}, column ${k.c}` };
+      return { text: code == null ? "?" : K.describe(code), title: `${code == null ? "not read" : K.describe(code)}  row ${k.r}, column ${k.c}`, dim: !h && code != null };
+    },
+    on: k => !!sel && sel.r === k.r && sel.c === k.c,
+    pick: k => {
+      S.hkSel = { r: k.r, c: k.c };
+      S.hkDraft = null;
+      op("Read advanced key", async () => { await hkRead(k.r, k.c); });
+    },
+  });
+  const set = [...S.hk.values()].filter(h => h.mode).length;
+  $("#advCount").textContent = S.hk.size ? `${set} advanced ${set === 1 ? "key" : "keys"} found in ${S.hk.size} read` : "";
+  $("#advTitle").textContent = sel ? `${keyName(sel.r, sel.c)}, row ${sel.r}, column ${sel.c}` : "No key selected";
+  const saved = sel ? S.hk.get(hkId(sel.r, sel.c)) : null;
+  if (sel && saved && (!S.hkDraft || S.hkDraft.key !== hkId(sel.r, sel.c))) S.hkDraft = { key: hkId(sel.r, sel.c), h: JSON.parse(JSON.stringify(saved)) };
+  const d = S.hkDraft && S.hkDraft.h;
+  seg($("#advMode"), sel && d ? U.HIGHER.map((n, i) => [i, n]) : [], d ? d.mode : null, v => {
+    if (!d || v === d.mode) return;
+    S.hkDraft = { key: S.hkDraft.key, h: hkBlank(v, sel.r, sel.c) };
+    renderAdv();
+  });
+  if (sel && d) renderAdvFields(d, sel.r, sel.c);
+  else $("#advFields").replaceChildren();
+  $("#advApply").classList.toggle("hidden", !(sel && d));
+  $("#advApply").textContent = d && d.mode === 0 ? "Clear advanced behaviour" : "Set on this key";
+}
+
+$("#advApply").onclick = async () => {
+  const sel = S.hkSel, d = S.hkDraft && S.hkDraft.h;
+  if (!sel || !d) return;
+  let qs;
+  try { qs = R.higherSet(sel.r, sel.c, d); } catch (e) { notice(e.message); return; }
+  const other = qs.length > 1 ? `${keyName(d.row2, d.col2)} (row ${d.row2}, column ${d.col2})` : null;
+  const ok = await ask("Write advanced key", `${U.HIGHER[d.mode]} on ${keyName(sel.r, sel.c)}${other ? " and " + other : ""}. Nothing here has been tried on a real keyboard. Write it?`);
+  if (!ok) return;
+  op("Advanced key", async () => {
+    for (const q of qs) await S.drv.run(q);
+    await hkRead(sel.r, sel.c);
+    if (qs.length > 1) await hkRead(d.row2, d.col2);
+    S.hkDraft = null;
+  }, true);
+};
+$("#advScan").onclick = () => op("Scan advanced keys", async () => {
+  for (const k of mapCells().filter(x => x.kind === "key")) {
+    if (S.codes[0]?.[k.r]?.[k.c] === 0) continue;
+    await hkRead(k.r, k.c);
+  }
+});
+
 function render() {
   if (!S) return;
   renderStats();
   renderBasics();
   renderKeys();
+  renderExtras();
+  renderAdv();
+  renderLight();
   if (S.feat.switches.magnetic) { renderMag(); renderAxis(); }
   renderDevice();
   applyGate();
@@ -988,7 +1405,6 @@ async function attach(dev) {
   $("#allow").checked = false;
   $("#hero").classList.add("hidden");
   $("#app").classList.remove("hidden");
-  $("#refresh").classList.remove("hidden");
   $("#disconnect").classList.remove("hidden");
   $("#connect").classList.add("hidden");
   $("#status").className = "status";
@@ -1007,7 +1423,6 @@ function detach() {
   }
   $("#app").classList.add("hidden");
   $("#hero").classList.remove("hidden");
-  $("#refresh").classList.add("hidden");
   $("#disconnect").classList.add("hidden");
   $("#connect").classList.remove("hidden");
   $("#status").className = "status off";
@@ -1048,8 +1463,7 @@ async function connect() {
 $("#connect").onclick = connect;
 $("#connectHero").onclick = connect;
 $("#disconnect").onclick = () => detach();
-$("#refresh").onclick = () => { if (S) op("Refresh", loadAll); };
-$("#refreshDetails").onclick = $("#refresh").onclick;
+$("#refreshDetails").onclick = () => { if (S) op("Refresh", loadAll); };
 $("#allow").onchange = e => {
   if (S) S.drv.writes = e.target.checked;
   applyGate();

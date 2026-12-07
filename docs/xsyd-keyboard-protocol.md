@@ -168,7 +168,47 @@ list, and offers numeric entry on v2 boards, each as a read-modify-write that is
 
 ## Higher key modes (6)
 
-Key mode IDs the UI uses: 0 none, 1 DKS, 2 MPT, 3 MT, 4 TGL, 5 END, 6 SOCD, 7 RS. SOCD resolution: 0 cover, 1 priority A, 2 priority B, 3 neutral. Packet layouts were not decoded.
+Read `[6, 1, row, col, 0]`, write `[6, 2, row, col, mode, ...]`. Reply: `[2]` row, `[3]` column, `[4]` mode, then the fields.
+Modes: 0 none, 1 DKS, 2 MPT, 3 MT, 4 TGL, 5 END, 6 SOCD, 7 RS, 8 MDS, 9 TURBO. Keycodes and times are 16 bit little endian.
+Row and column are the same grid as the layout (row 0 to 5, column 0 to 20).
+
+| mode | fields from byte 5 |
+|------|--------------------|
+| DKS | 4 keycodes, 4 trigger point bytes, 2 dead bands (micrometres) |
+| MPT | 3 keycodes, 3 depths (micrometres) |
+| MT | tap keycode, hold keycode, time |
+| TGL | keycode, time |
+| END | 2 keycodes, delay |
+| SOCD | `[5]` second row, `[6]` second column, 2 keycodes, delay, `[13]` priority (0 cover, 1 and 2 priority, 3 neutral) |
+| RS | second row, second column, 2 keycodes, delay |
+| MDS | `[5]` step count (0 to 10), delay, then 10 steps of row, column, keycode (4 bytes each, from byte 8) |
+| TURBO | second row, second column, keycode, delay |
+
+SOCD and RS are written as a pair: the driver sends one packet for each key, with the second key and the keycodes swapped.
+For SOCD the priority bytes of the two packets are `0,0` cover, `1,2` priority to the first key, `2,1` priority to the
+second, `3,3` neutral. The driver never calls SaveParam after these writes. The unit of the time and delay fields is not
+confirmed.
+
+## Lighting (5)
+
+Areas come from `[2, 8, 0]`: byte 3 is the count, then 4 bytes each from byte 4: index, effect count, rows, columns.
+Area 0 is the keyboard, 1 to 5 are decoration areas. `[2, 10, 0]` byte 3 says the keyboard has two independently
+switched halves, and `[2, 11, 0]` byte 3 indexes `[1, 3, 5]`.
+
+Frame: `[5, read 1 or write 2, area, config, ...]`. Config 0 base, 1 palette, 2 colour correction.
+
+| config | read reply | write payload |
+|--------|-----------|---------------|
+| 0 base | `[2]` area, `[4]` switch, `[5]` effect, `[6]` brightness 0 to 100, `[7]` speed 0 to 100, `[8]` direction (0 forward, 1 backward), `[9]` colour slot | the same six values |
+| 1 palette | 8 colours from byte 4, 4 bytes each: blue, green, red, hue byte | the same 32 bytes |
+| 2 correction | `[4]` red, `[5]` green, `[6]` blue | the same three |
+
+The switch is 0 off, 1 on. On a two-half keyboard it is 0 off, 1 lower half, 2 upper half, 3 both. Effects are numbered
+from 0 up to the area's effect count. The driver names them only "L1" and up. Per-key custom colours (`[5, 4, ...]`),
+direct drive and the caps indicator colour use the same category and are not implemented here.
+
+Lighting sleep: `[2, 13, 1]` reads and `[2, 13, 0, lo, hi]` writes minutes, 0 meaning never. Anti-accidental touch is
+`[2, 16, 1]` read and `[2, 16, 0, v]` write, 1 on.
 
 ## Power and connection (category 13)
 
@@ -180,8 +220,8 @@ Key mode IDs the UI uses: 0 none, 1 DKS, 2 MPT, 3 MT, 4 TGL, 5 END, 6 SOCD, 7 RS
 
 ## Not decoded yet
 
-Lighting (5), macros (7), voice (14), touch (15), the screen (12), and the key higher-function packets. The helper
-functions are in the same bundle region and can be read the same way.
+Macros (7), voice (14), touch (15), the screen (12), per-key lighting colours, the shell colour and the gamepad and 3D
+categories. The helper functions are in the same bundle region and can be read the same way.
 
 ## Do not implement
 
