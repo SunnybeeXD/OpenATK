@@ -31,6 +31,27 @@
   const hex4 = n => "0x" + n.toString(16).toUpperCase().padStart(4, "0");
   const u16 = (r, i) => r[i] | (r[i + 1] << 8);
   const put16 = v => [v & 255, (v >> 8) & 255];
+  const le32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  const rd32 = (r, i) => (r[i] | (r[i + 1] << 8) | (r[i + 2] << 16) | (r[i + 3] << 24)) >>> 0;
+  const text = (r, a, b) => new TextDecoder("utf-8").decode(Uint8Array.from(Array.from(r.slice(a, b)).filter(x => x !== 0)));
+  const PSEUDO = { 500: 229, 501: 228, 502: 230, 503: 231 };
+  const wire = c => PSEUDO[c] || c;
+  const MACRO_PAGE = 15;
+  const MACRO_DELAY = 32767;
+  const MACRO_MODES = [
+    { label: "Click: repeat, re-click ignored", hold: false },
+    { label: "Click: repeat, re-click restarts", hold: false },
+    { label: "Click: repeat, re-click stops now", hold: false },
+    { label: "Click: repeat, re-click stops after the current run", hold: false },
+    { label: "Hold: repeat, release stops now", hold: true },
+    { label: "Hold: repeat, release stops after the current run", hold: true },
+  ];
+  const RESET_SCOPES = ["Everything", "Calibration", "Key performance", "Lighting", "Layout", "Advanced keys", "Macros", "Switch axis"];
+  const WAV_DEPTHS = [16, 12, 8];
+  const DC_CONFIGS = { base: [0, 4], palette: [1, 32], correction: [2, 3], brightness: [3, 1], index: [4, 1] };
+  const SCREENS = { 0: { width: 320, height: 172, max: { 1: 75, 2: 37 } }, 1: { width: 240, height: 135, max: { 1: 128, 2: 64 } }, 2: { width: 296, height: 240, max: { 1: 58, 2: 29 } }, 3: { width: 160, height: 50, max: { 1: 64 } } };
+  const VOICE_STATUS = { 0: "Success", 1: "Updating voice data", 2: "Real-time playing", 3: "Buffer almost full", 4: "Buffer almost empty", 5: "Buffer full", 249: "Tidy space", 250: "Insufficient space", 251: "Command rejected", 252: "Checksum error", 253: "Parameter error", 254: "Index not found", 255: "Peripheral fault" };
+  const VOICE_MAX = 10485760;
 
   function frame(bytes) {
     if (!Array.isArray(bytes) || bytes.length < 2 || bytes.length > 64 || bytes.some(b => !Number.isInteger(b) || b < 0 || b > 255)) throw new Error("Bad frame");
@@ -215,12 +236,13 @@
       int(row, 0, ROWS - 1, "Row");
       int(col, 0, COLS - 1, "Column");
       int(code, 0, 0xFFFF, "Key code");
+      const sent = wire(code);
       return {
-        b: [3, 4, layer, row, col, ...put16(code)], need: 7, write: true,
+        b: [3, 4, layer, row, col, ...put16(sent)], need: 7, write: true,
         parse: r => {
           if (r[2] !== layer || r[3] !== row || r[4] !== col) throw say("Key", `${r[2]}/${r[3]}/${r[4]}`, `${layer}/${row}/${col}`);
-          if (u16(r, 5) !== code) throw say("Key code", hex4(u16(r, 5)), hex4(code));
-          return code;
+          if (u16(r, 5) !== sent) throw say("Key code", hex4(u16(r, 5)), hex4(sent));
+          return sent;
         },
       };
     },
@@ -342,15 +364,347 @@
         return { mode: r[2], charging: r[3] !== 0, battery: r[4] <= 100 ? r[4] : null };
       },
     }),
+    macroInfo: () => ({ b: [2, 14, 0], need: 6, parse: r => ({ count: r[3], capacity: u16(r, 4) }) }),
+    macroHead: id => {
+      int(id, 0, 255, "Macro slot");
+      return {
+        b: [7, 1, id], need: 9,
+        parse: r => {
+          if (r[2] !== id) throw say("Macro slot", r[2], id);
+          return { id, valid: r[3] === 1, actNum: u16(r, 4), repNum: u16(r, 6), mode: r[8] };
+        },
+      };
+    },
+    macroHeadSet: (id, head) => {
+      int(id, 0, 255, "Macro slot");
+      int(head.actNum, 0, 0xFFFF, "Action count");
+      int(head.mode, 0, MACRO_MODES.length - 1, "Macro mode");
+      const rep = MACRO_MODES[head.mode].hold ? 0xFFFF : int(head.repNum, 1, 9999, "Repeat count");
+      return { b: [7, 2, id, 1, ...put16(head.actNum), ...put16(rep), head.mode], need: 2, write: true, parse: r => r };
+    },
+    macroPage: (id, page) => {
+      int(id, 0, 255, "Macro slot");
+      int(page, 0, 255, "Macro page");
+      return {
+        b: [7, 3, id, page], need: 64,
+        parse: r => {
+          if (r[2] !== id || r[3] !== page) throw say("Macro page", `${r[2]}/${r[3]}`, `${id}/${page}`);
+          return Array.from({ length: MACRO_PAGE }, (_, i) => macroDecode(r, 4 + 4 * i));
+        },
+      };
+    },
+    macroPageSet: (id, page, events) => {
+      int(id, 0, 255, "Macro slot");
+      int(page, 0, 255, "Macro page");
+      if (!Array.isArray(events) || events.length < 1 || events.length > MACRO_PAGE) throw new Error(`A macro page holds 1 to ${MACRO_PAGE} events`);
+      return { b: [7, 4, id, page, ...events.flatMap(macroEncode)], need: 2, write: true, parse: r => r };
+    },
+    keyColorGet: (area, block) => {
+      int(area, 0, 5, "Lighting area");
+      int(block, 0, 255, "Colour block");
+      return { b: [5, 3, area, block], need: 64, parse: r => Array.from({ length: 15 }, (_, i) => ({ r: r[6 + 4 * i], g: r[5 + 4 * i], b: r[4 + 4 * i], custom: r[7 + 4 * i] === 255 })) };
+    },
+    keyColorSet: (area, block, list) => {
+      int(area, 0, 5, "Lighting area");
+      int(block, 0, 255, "Colour block");
+      if (!Array.isArray(list) || list.length < 1 || list.length > 15) throw new Error("A colour block holds 1 to 15 keys");
+      return { b: [5, 4, area, block, ...list.flatMap(c => [int(c.b, 0, 255, "Blue"), int(c.g, 0, 255, "Green"), int(c.r, 0, 255, "Red"), c.custom ? 255 : 0])], need: 2, write: true, parse: r => r };
+    },
+    capsColorSet: c => {
+      if (!Array.isArray(c) || c.length !== 3) throw new Error("The indicator colour needs red, green and blue");
+      return { b: [5, 6, int(c[2], 0, 255, "Blue"), int(c[1], 0, 255, "Green"), int(c[0], 0, 255, "Red")], need: 2, write: true, parse: r => r };
+    },
+    dcInfo: () => ({
+      b: [2, 18, 0], need: 4,
+      parse: r => {
+        if (r[2] !== 0 || r[3] > 1) throw new ReplyError(`Unknown double colour support value ${r[3]}`, r);
+        return r[3] === 1;
+      },
+    }),
+    dcGet: (area, config) => {
+      int(area, 0, 6, "Lighting area");
+      const [id, len] = dcConfig(config);
+      return { b: [19, 1, area, id], need: 4 + len, parse: r => dcParse(r, area, id) };
+    },
+    dcSet: (area, config, data) => {
+      int(area, 0, 6, "Lighting area");
+      const [id, len] = dcConfig(config);
+      const bytes = dcPack(id, data);
+      return { b: [19, 2, area, id, ...bytes], need: 4 + len, write: true, parse: r => dcParse(r, area, id) };
+    },
+    dcFrameGet: (area, pack) => ({ b: [19, 3, ...dcFrameHead(area, pack)], need: 64, parse: r => dcFrame(r, area, pack) }),
+    dcFrameSet: (area, pack, colors) => ({ b: [19, 4, ...dcFrameHead(area, pack), ...dcColors(colors, 1, 15)], need: 64, write: true, parse: r => dcFrame(r, area, pack) }),
+    dcDirect: (area, pack, colors) => ({ b: [19, 5, ...dcFrameHead(area, pack), ...dcColors(colors, 1, 15)], need: 64, write: true, parse: r => dcFrame(r, area, pack) }),
+    dcCapsSet: c => ({ b: [19, 6, ...dcColors([c], 1, 1)], need: 6, write: true, parse: r => ({ r: r[4], g: r[3], b: r[2], a: r[5] }) }),
+    dcEnabledGet: () => ({ b: [19, 7, 1], need: 4, parse: dcEnabled }),
+    dcEnabledSet: on => ({ b: [19, 7, 0, on ? 1 : 0], need: 4, write: true, parse: dcEnabled }),
+    calibrate: start => {
+      if (typeof start !== "boolean") throw new Error("Calibration needs true to start or false to stop");
+      return { b: [2, 6, start ? 0 : 1], need: 4, write: true, parse: r => r[3] };
+    },
+    liveRow: (sub, row) => {
+      int(sub, 0, 3, "Live data kind");
+      int(row, 0, ROWS - 1, "Row");
+      return {
+        b: [4, 3, sub, row], need: 4 + 2 * COLS,
+        parse: r => {
+          if (r[2] !== sub || r[3] !== row) throw say("Live row", `${r[2]}/${r[3]}`, `${sub}/${row}`);
+          return Array.from({ length: COLS }, (_, i) => u16(r, 4 + 2 * i));
+        },
+      };
+    },
+    reset: scope => {
+      int(scope, 0, RESET_SCOPES.length - 1, "Reset scope");
+      return { b: [2, 1, scope], need: 4, write: true, parse: r => r[3] };
+    },
+    handleGet: () => ({
+      b: [16, 1], need: 17,
+      parse: r => ({ xbox: !!(r[2] & 1), normal: !!(r[2] & 2), enabled: !!(r[2] & 128), mode: r[3], xVid: u16(r, 4), xPid: u16(r, 6), nVid: u16(r, 8), nPid: u16(r, 10), compat: r[16] !== 0 }),
+    }),
+    handleSet: mode => ({ b: [16, 2, int(mode, 0, 2, "Gamepad mode")], need: 2, write: true, parse: r => r }),
+    handleCompatSet: on => ({ b: [16, 2, 1, on ? 1 : 0], need: 2, write: true, parse: r => r }),
+    hapticGet: () => ({ b: [15, 8, 0], need: 7, parse: r => ({ status: Array.from(r.slice(3, 7)), enabled: !r[3] }) }),
+    hapticSet: () => ({ b: [15, 8, 2], need: 4, write: true, parse: r => r[3] }),
+    displayInfo: () => ({
+      b: [12, 1], need: 4,
+      parse: r => {
+        if (!(r[2] in SCREENS)) throw new ReplyError(`Unknown screen type ${r[2]}`, r);
+        return { type: r[2], gifNum: r[3], width: SCREENS[r[2]].width, height: SCREENS[r[2]].height };
+      },
+    }),
+    displayClear: (slot, frames, frameBytes) => {
+      int(slot, 0, 255, "Screen slot");
+      int(frames, 1, 255, "Frame count");
+      int(frameBytes, 1, 0xFFFFFFFF, "Frame size");
+      return {
+        b: [12, 4, slot, frames, ...le32(frameBytes)], need: 4, write: true, timeout: 30000,
+        parse: r => {
+          if (r[3] === 255) throw new ReplyError("The keyboard refused to clear the screen slot", r);
+          return true;
+        },
+      };
+    },
+    displayData: (addr, data, size) => {
+      int(addr, 0, 0xFFFFFFFF, "Screen address");
+      int(size, 0, 56, "Chunk size");
+      if (!data || data.length !== 56) throw new Error("A screen chunk is 56 bytes");
+      return { b: [12, 3, ...le32(addr), ...put16(size), ...data], need: 2, write: true, parse: r => r };
+    },
+    displayBoot: slot => ({ b: [12, 5, int(slot, 0, 255, "Screen slot")], need: 2, write: true, parse: r => r }),
+    voiceParams: () => ({
+      b: [14, 1], need: 12,
+      parse: r => ({ trumpetCount: r[2], samplingDepth: r[3], samplingRate: u16(r, 4), maxKeyCount: u16(r, 6), currentKeyVoiceCount: u16(r, 8), maxVoiceIndex: r[10], playDepth: r[11] }),
+    }),
+    voiceTrumpets: () => ({ b: [14, 2], need: 10, parse: r => ({ row1: u16(r, 2), col1: u16(r, 4), row2: u16(r, 6), col2: u16(r, 8) }) }),
+    voiceInfo: number => {
+      int(number, 0, 254, "Voice number");
+      return {
+        b: [14, 6, number], need: 44,
+        parse: r => {
+          voiceStatus(r);
+          return { number: r[3], size: rd32(r, 4), name: Array.from(r.slice(8, 44)).every(x => x === 255) ? "" : text(r, 8, 44) };
+        },
+      };
+    },
+    voiceStart: (number, size, header) => {
+      int(number, 0, 254, "Voice number");
+      int(size, 44, VOICE_MAX, "Voice size");
+      if (!header || header.length !== 44) throw new Error("The WAV header must be 44 bytes");
+      return {
+        b: [14, 3, number, 255, ...le32(size), ...header], need: 8, write: true,
+        parse: r => {
+          voiceStatus(r, [0, 1]);
+          return { busy: r[2] === 1, number: r[3], size: rd32(r, 4) };
+        },
+      };
+    },
+    voiceData: (offset, data) => {
+      int(offset, 44, VOICE_MAX, "Voice offset");
+      if (!data || data.length < 1 || data.length > 58) throw new Error("A voice chunk holds 1 to 58 bytes");
+      return {
+        b: [14, 4, ...le32(offset), ...data], need: 11, write: true,
+        parse: r => {
+          voiceStatus(r);
+          return { offset: rd32(r, 3), received: rd32(r, 7) };
+        },
+      };
+    },
+    voiceStop: (number, size, name) => {
+      int(number, 0, 254, "Voice number");
+      int(size, 44, VOICE_MAX, "Voice size");
+      const bytes = Array.from(new TextEncoder().encode(String(name)));
+      if (bytes.length > 36) throw new Error("The voice name is longer than 36 bytes");
+      return {
+        b: [14, 5, number, 255, ...le32(size), ...bytes], need: 44, write: true,
+        parse: r => {
+          voiceStatus(r);
+          return { number: r[3], size: rd32(r, 4), name: text(r, 8, 44) };
+        },
+      };
+    },
+    voiceKeyGet: index => {
+      int(index, 0, 0xFFFF, "Mapping index");
+      return {
+        b: [14, 15, ...put16(index)], need: 8,
+        parse: r => {
+          voiceStatus(r);
+          return { code: u16(r, 4), volume: r[6], number: r[7] };
+        },
+      };
+    },
+    voiceKeySet: (code, volume, number) => {
+      int(code, 1, 0xFFFF, "Key code");
+      int(volume, 0, 100, "Volume");
+      int(number, 0, 254, "Voice number");
+      return { b: [14, 13, ...put16(code), volume, number], need: 3, write: true, parse: voiceStatus };
+    },
+    voiceVolume: volume => ({ b: [14, 11, 2, int(volume, 0, 100, "Volume")], need: 3, write: true, parse: voiceStatus }),
+    voicePlay: number => ({ b: [14, 11, 1, int(number, 0, 254, "Voice number")], need: 3, write: true, parse: voiceStatus }),
+    voiceHalt: () => ({ b: [14, 11, 0, 0], need: 3, write: true, parse: voiceStatus }),
+    voiceDelete: number => ({ b: [14, 12, 4, int(number, 0, 254, "Voice number"), 255, 255], need: 3, write: true, parse: voiceStatus }),
+    voiceUnmap: code => ({ b: [14, 12, 3, 255, ...put16(int(code, 1, 0xFFFF, "Key code"))], need: 3, write: true, parse: voiceStatus }),
   };
 
+  function macroEncode(e) {
+    if (typeof e.down !== "boolean") throw new Error("A macro event needs down as true or false");
+    const code = int(e.code, 0, 0xFFFF, "Key code");
+    return le32(((e.down ? 1 : 0) << 31 | int(e.delay, 0, MACRO_DELAY, "Delay") << 16 | wire(code)) >>> 0);
+  }
+
+  function macroDecode(r, i) {
+    const v = rd32(r, i);
+    return { down: v >>> 31 === 1, delay: (v >>> 16) & MACRO_DELAY, code: v & 0xFFFF };
+  }
+
+  function dcConfig(name) {
+    if (!(name in DC_CONFIGS)) throw new Error(`Colour config must be one of ${Object.keys(DC_CONFIGS).join(", ")}`);
+    return DC_CONFIGS[name];
+  }
+
+  function dcColors(list, min, max) {
+    if (!Array.isArray(list) || list.length < min || list.length > max) throw new Error(`Needs ${min === max ? min : `${min} to ${max}`} colours`);
+    return list.flatMap(c => [int(c.b, 0, 255, "Blue"), int(c.g, 0, 255, "Green"), int(c.r, 0, 255, "Red"), int(c.a, 0, 255, "Alpha")]);
+  }
+
+  const dcColor = (r, i) => ({ r: r[i + 2], g: r[i + 1], b: r[i], a: r[i + 3] });
+
+  function dcPack(id, d) {
+    if (id === 0) return [int(d.open, 0, 3, "Lighting switch"), int(d.mode, 0, 255, "Effect"), int(d.speed, 0, 100, "Speed"), d.backward ? 1 : 0];
+    if (id === 1) return dcColors(d, 8, 8);
+    if (id === 2) return [int(d.r, 0, 100, "Red"), int(d.g, 0, 100, "Green"), int(d.b, 0, 100, "Blue")];
+    return [id === 3 ? int(d, 0, 100, "Brightness") : int(d, 0, 255, "Colour slot")];
+  }
+
+  function dcParse(r, area, id) {
+    if (r[2] !== area || r[3] !== id) throw say("Colour config", `${r[2]}/${r[3]}`, `${area}/${id}`);
+    if (id === 0) {
+      if (r[4] > 3 || r[7] > 1) throw new ReplyError("Bad double colour base reply", r);
+      return { open: r[4], mode: r[5], speed: r[6], backward: r[7] === 1 };
+    }
+    if (id === 1) return Array.from({ length: 8 }, (_, i) => dcColor(r, 4 + 4 * i));
+    if (id === 2) return { r: r[4], g: r[5], b: r[6] };
+    return r[4];
+  }
+
+  function dcFrameHead(area, pack) {
+    return [int(area, 0, 6, "Lighting area"), int(pack, 0, 255, "Colour pack")];
+  }
+
+  function dcFrame(r, area, pack) {
+    if (r[2] !== area || r[3] !== pack) throw say("Colour pack", `${r[2]}/${r[3]}`, `${area}/${pack}`);
+    return Array.from({ length: 15 }, (_, i) => dcColor(r, 4 + 4 * i));
+  }
+
+  function dcEnabled(r) {
+    if (r[3] > 1) throw new ReplyError(`Unknown double colour enabled value ${r[3]}`, r);
+    return r[3] === 1;
+  }
+
+  function voiceStatus(r, ok = [0]) {
+    if (!ok.includes(r[2])) throw new ReplyError(`Voice: ${VOICE_STATUS[r[2]] || `status ${r[2]}`}`, r);
+    return r[2];
+  }
+
+  function screenFrames(frames, width, height) {
+    int(width, 1, 4096, "Width");
+    int(height, 1, 4096, "Height");
+    if (!Array.isArray(frames) || !frames.length) throw new Error("There are no frames");
+    return frames.map(px => {
+      if (!px || px.length !== width * height * 4) throw new Error(`Each frame needs ${width * height * 4} RGBA bytes`);
+      const out = new Uint8Array(Math.ceil((width * height * 2) / 4096) * 4096).fill(255);
+      for (let x = 0; x < width; x++) {
+        for (let y = 0; y < height; y++) {
+          const s = (y * width + x) * 4, o = (x * height + y) * 2;
+          const p = ((px[s] >> 3) << 11) | ((px[s + 1] >> 2) << 5) | (px[s + 2] >> 3);
+          out[o] = p >> 8;
+          out[o + 1] = p & 255;
+        }
+      }
+      return out;
+    });
+  }
+
+  function screenChunks(streams) {
+    if (!Array.isArray(streams) || !streams.length || streams.some(s => !s.length || s.length % 4096)) throw new Error("Each frame stream must be a whole number of 4096 byte blocks");
+    const out = [];
+    let addr = 0;
+    for (const s of streams) {
+      for (let i = 0; i < s.length; i += 56) {
+        const part = s.subarray(i, Math.min(i + 56, s.length)), last = i + 56 >= s.length;
+        const data = new Uint8Array(56).fill(255);
+        data.set(part);
+        out.push(req.displayData(addr, data, last ? part.length : 0));
+        addr += last ? part.length : 56;
+      }
+    }
+    return out;
+  }
+
+  const screenMax = (type, gifNum) => (SCREENS[type] && SCREENS[type].max[gifNum]) || 20;
+
+  function wavHeader(channels, rate, bits, dataBytes) {
+    if (!WAV_DEPTHS.includes(bits)) throw new Error("Sample depth must be 8, 12 or 16");
+    int(channels, 1, 8, "Channels");
+    int(rate, 1, 0xFFFFFFFF, "Sample rate");
+    int(dataBytes, 0, 0xFFFFFFFF, "Data size");
+    const align = channels * (bits === 8 ? 1 : 2);
+    const h = new Uint8Array(44);
+    const set = (i, v) => h.set(typeof v === "string" ? Array.from(v, c => c.charCodeAt(0)) : v, i);
+    set(0, "RIFF"); set(4, le32(36 + dataBytes)); set(8, "WAVE"); set(12, "fmt "); set(16, le32(16)); set(20, put16(1)); set(22, put16(channels));
+    set(24, le32(rate)); set(28, le32(rate * align)); set(32, put16(align)); set(34, put16(bits)); set(36, "data"); set(40, le32(dataBytes));
+    return h;
+  }
+
+  function wavCheck(bytes, params) {
+    if (!bytes || bytes.length < 44) throw new Error("The WAV file is shorter than its 44 byte header");
+    if (bytes.length > VOICE_MAX) throw new Error("The WAV file is larger than 10 MB");
+    const tag = i => String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+    const channels = u16(bytes, 22), rate = rd32(bytes, 24), bits = u16(bytes, 34), dataBytes = rd32(bytes, 40);
+    const align = channels * (bits === 8 ? 1 : 2);
+    if (tag(0) !== "RIFF" || tag(8) !== "WAVE" || tag(12) !== "fmt " || tag(36) !== "data") throw new Error("The file is not a WAV file in the layout the keyboard expects");
+    if (rd32(bytes, 16) !== 16 || u16(bytes, 20) !== 1) throw new Error("The WAV file is not plain PCM");
+    if (!WAV_DEPTHS.includes(bits) || channels < 1) throw new Error("The WAV sample depth or channel count is not supported");
+    if (rd32(bytes, 4) !== bytes.length - 8 || dataBytes !== bytes.length - 44) throw new Error("The WAV sizes do not match the file length");
+    if (rd32(bytes, 28) !== rate * align || u16(bytes, 32) !== align) throw new Error("The WAV byte rate or block size is wrong");
+    if (params && (rate !== params.samplingRate || bits !== params.samplingDepth)) throw new Error(`The keyboard wants ${params.samplingRate} Hz at ${params.samplingDepth} bits`);
+    return { channels, rate, bits, dataBytes };
+  }
+
+  function voiceChunks(wav) {
+    const out = [];
+    for (let i = 44; i < wav.length; i += 58) out.push(req.voiceData(i, Array.from(wav.subarray(i, Math.min(i + 58, wav.length)))));
+    return out;
+  }
+
   const HIGHER = ["None", "DKS", "MPT", "MT", "TGL", "END", "SOCD", "RS", "MDS", "TURBO"];
+  const HIGHER_EXTRA = { 10: "SOCDV2", 15: "SOCD4" };
   const SOCD = ["Cover", "Priority this key", "Priority other key", "Neutral"];
 
   function parseHigher(r) {
     const mode = r[4];
-    if (mode >= HIGHER.length) throw new ReplyError(`Unknown advanced key mode ${mode}`, r);
-    const out = { mode, name: HIGHER[mode] };
+    const name = HIGHER[mode] || HIGHER_EXTRA[mode];
+    if (!name) throw new ReplyError(`Unknown advanced key mode ${mode}`, r);
+    const out = { mode, name };
     const k = i => u16(r, i);
     if (mode === 1) Object.assign(out, { kcs: [k(5), k(7), k(9), k(11)], trps: [r[13], r[14], r[15], r[16]], dbs: [k(17), k(19)] });
     else if (mode === 2) Object.assign(out, { kcs: [k(5), k(7), k(9)], dbs: [k(11), k(13), k(15)] });
@@ -366,12 +720,18 @@
       out.delay = k(6);
       out.steps = Array.from({ length: 10 }, (_, i) => ({ row2: r[8 + 4 * i], col2: r[9 + 4 * i], kc: k(10 + 4 * i) }));
     } else if (mode === 9) Object.assign(out, { row2: r[5], col2: r[6], kc: k(7), delay: k(9) });
+    else if (mode === 10) Object.assign(out, { row2: r[5], col2: r[6], row3: r[7], col3: r[8], kcs: [k(9), k(11), k(13)], delay: k(15), socd: r[17] });
+    else if (mode === 15) {
+      const count = r[6] === 0 ? 4 : r[6];
+      if (count > 4 || count < 2) throw new ReplyError(`SOCD4 claims ${count} members`, r);
+      Object.assign(out, { socd: r[5], members: Array.from({ length: count }, (_, i) => ({ row: r[7 + 4 * i], col: r[8 + 4 * i], kc: k(9 + 4 * i) })) });
+    }
     return out;
   }
 
   function packHigher(row, col, h) {
     const mode = h.mode;
-    int(mode, 0, HIGHER.length - 1, "Mode");
+    if (!HIGHER_EXTRA[mode]) int(mode, 0, HIGHER.length - 1, "Mode");
     const head = (rr, cc) => [6, 2, rr, cc, mode];
     const kc = (v, n) => put16(int(v, 0, 0xFFFF, n));
     const u = (v, n) => put16(int(v, 0, 0xFFFF, n));
@@ -404,6 +764,27 @@
       const st = list(h.steps, "Steps", 10);
       return [[...head(row, col), n, ...u(h.delay, "Delay"), ...st.flatMap(s => [b(s.row2, "Row"), b(s.col2, "Column"), ...kc(s.kc, "Key")])]];
     }
+    if (mode === 10) {
+      const at = [[row, col], [b(h.row2, "Second row"), b(h.col2, "Second column")], [b(h.row3, "Third row"), b(h.col3, "Third column")]];
+      if (new Set(at.map(x => x.join())).size !== 3) throw new Error("The three keys must be different keys");
+      const [k0, k1, k2] = list(h.kcs, "Keys", 3).map(v => kc(v, "Key"));
+      const delay = u(h.delay, "Delay");
+      const pr = [[0, 0, 0], [1, 2, 2], [2, 1, 2], [3, 3, 3]][int(h.socd, 0, 3, "SOCD mode")];
+      return [
+        [...head(...at[0]), ...at[1], ...at[2], ...k0, ...k1, ...k2, ...delay, pr[0]],
+        [...head(...at[1]), ...at[0], ...at[2], ...k1, ...k0, ...k2, ...delay, pr[1]],
+        h.socd === 2 ? [...head(...at[2]), ...at[1], ...at[0], ...k2, ...k1, ...k0, ...delay, pr[2]] : [...head(...at[2]), ...at[0], ...at[1], ...k2, ...k0, ...k1, ...delay, pr[2]],
+      ];
+    }
+    if (mode === 15) {
+      const m = h.members;
+      if (!Array.isArray(m) || m.length < 2 || m.length > 4) throw new Error("SOCD4 needs 2 to 4 keys");
+      if (m[0].row !== row || m[0].col !== col) throw new Error("The first SOCD4 key must be the selected key");
+      m.forEach(x => { int(x.row, 0, ROWS - 1, "Row"); int(x.col, 0, COLS - 1, "Column"); int(x.kc, 4, 255, "Key"); });
+      if (new Set(m.map(x => `${x.row}/${x.col}`)).size !== m.length) throw new Error("The SOCD4 keys must be different keys");
+      const body = [int(h.socd, 0, 3, "SOCD mode"), m.length, ...m.flatMap(x => [x.row, x.col, ...put16(x.kc)]), ...Array(4 * (4 - m.length)).fill(0)];
+      return m.map(x => [...head(x.row, x.col), ...body]);
+    }
     return [[...head(row, col), b(h.row2, "Second row"), b(h.col2, "Second column"), ...kc(h.kc, "Key"), ...u(h.delay, "Delay")]];
   }
 
@@ -424,15 +805,27 @@
   for (let i = 0; i < 9; i++) HID[89 + i] = "Pad " + (i + 1);
   Object.assign(HID, { 98: "Pad 0", 99: "Pad .", 100: "Non-US \\", 101: "Menu", 102: "Power", 103: "Pad =" });
   for (let i = 0; i < 12; i++) HID[104 + i] = "F" + (13 + i);
+  Object.assign(HID, { 135: "Intl 1 (ro)", 136: "Intl 2 (kana)", 137: "Intl 3 (yen)", 138: "Intl 4 (henkan)", 139: "Intl 5 (muhenkan)", 144: "Lang 1 (Hangul)", 145: "Lang 2 (Hanja)", 146: "Lang 3 (Katakana)" });
   Object.assign(HID, { 224: "Left Ctrl", 225: "Left Shift", 226: "Left Alt", 227: "Left Win", 228: "Right Ctrl", 229: "Right Shift", 230: "Right Alt", 231: "Right Win" });
 
   const MEDIA = { 0x206F: "Brightness up", 0x2070: "Brightness down", 0x20B5: "Next track", 0x20B6: "Previous track", 0x20B7: "Stop", 0x20CD: "Play or pause", 0x20E2: "Mute", 0x20E9: "Volume up", 0x20EA: "Volume down", 0x2183: "Music player", 0x218A: "Mail", 0x2192: "Calculator", 0x2194: "My computer", 0x2223: "Browser" };
   const MOUSE = { 0x4000: "Mouse release", 0x4100: "Mouse left", 0x4200: "Mouse right", 0x4300: "Mouse middle", 0x4400: "Mouse forward", 0x4500: "Mouse back", 0x4600: "Mouse move left", 0x4700: "Mouse move right", 0x4800: "Mouse move up", 0x4900: "Mouse move down", 0x4A01: "Wheel forward", 0x4B01: "Wheel back" };
   const FN = { 0xF100: "Fn0", 0xF101: "Fn1", 0xF102: "Fn2", 0xF103: "Fn3" };
   const CONTROL = { 0xF200: "Factory reset", 0xF201: "Windows layout", 0xF202: "Mac layout", 0xF203: "Calibrate", 0xF205: "Config 1", 0xF206: "Config 2", 0xF207: "Config 3", 0xF208: "Config 4", 0xF209: "Lock Win key", 0xF20A: "Link", 0xF20C: "FnNum" };
+  const LIGHT = {};
+  [["Lighting", 0xF300], ["Deco 1", 0xF310], ["Deco 2", 0xF320], ["Deco 3", 0xF330]].forEach(([p, b]) => ["effect", "colour", "brightness up", "brightness down", "speed up", "speed down", "previous effect", "on or off", "direction"].forEach((n, i) => { LIGHT[b + i] = `${p} ${n}`; }));
+  const WIRELESS = { 0xF401: "USB mode", 0xF402: "2.4G mode", 0xF403: "Bluetooth 1", 0xF404: "Bluetooth 2", 0xF405: "Bluetooth 3", 0xF406: "Clear pairing", 0xF407: "Battery level" };
+  const MACROS = {};
+  for (let i = 0; i < 16; i++) MACROS[0xF500 + i] = `Macro ${i}`;
+  const GAME = {};
+  Object.entries({ 0x5201: "up", 0x5202: "down", 0x5204: "left", 0x5208: "right", 0x5210: "start", 0x5220: "select", 0x5240: "left stick press", 0x5280: "right stick press", 0x5301: "left bumper", 0x5302: "right bumper", 0x5304: "menu", 0x5310: "A", 0x5320: "B", 0x5340: "X", 0x5380: "Y", 0x5400: "left trigger", 0x5500: "right trigger", 0x5601: "left stick right", 0x5602: "left stick left", 0x5801: "left stick up", 0x5802: "left stick down", 0x5A01: "right stick right", 0x5A02: "right stick left", 0x5C01: "right stick up", 0x5C02: "right stick down" }).forEach(([c, n]) => { GAME[c] = `Xbox ${n}`; });
+  [0xC001, 0xC002, 0xC004, 0xC008, 0xC010, 0xC020, 0xC040, 0xC080, 0xC101, 0xC102, 0xC104, 0xC108].forEach((c, i) => { GAME[c] = `Classic button ${i + 1}`; });
+  Object.entries({ 0xC200: "XL", 0xC201: "XR", 0xC400: "YU", 0xC401: "YD", 0xC600: "ZU", 0xC601: "ZD", 0xC800: "ZFR", 0xC801: "ZRR", 0xCA00: "XFR", 0xCA01: "XRR", 0xCC00: "YFR", 0xCC01: "YRR", 0xCE00: "TH", 0xCF00: "E", 0xCF01: "A", 0xCF02: "R", 0xCF03: "T", 0xD301: "DIR_UP", 0xD303: "DIR_RIGHT", 0xD305: "DIR_DOWN", 0xD307: "DIR_LEFT" }).forEach(([c, n]) => { GAME[c] = `Classic ${n}`; });
+  const SPECIAL = Object.assign({}, FN, CONTROL, LIGHT, WIRELESS, MACROS, GAME);
   const MODS = [["Ctrl", 1], ["Shift", 2], ["Alt", 4], ["Win", 8]];
 
   function classify(code) {
+    code = wire(code);
     if (code === 0 || code === 1) return "special";
     if (code in HID) return "key";
     if (code > 0x1000 && code < 0x2000) return "combo";
@@ -443,6 +836,7 @@
     if (code >= 0xF300 && code < 0xF400) return "light";
     if (code >= 0xF400 && code < 0xF500) return "wireless";
     if (code >= 0xF500 && code < 0xF600) return "macro";
+    if (code in GAME) return "gamepad";
     return "other";
   }
 
@@ -459,6 +853,7 @@
   }
 
   function describe(code) {
+    code = wire(code);
     switch (classify(code)) {
       case "special": return code === 0 ? "None" : "Pass-through";
       case "key": return HID[code];
@@ -470,16 +865,18 @@
       case "mouse": return MOUSE[code];
       case "fn": return FN[code];
       case "control": return CONTROL[code] || `Control ${hex4(code)}`;
-      case "light": return `Lighting ${hex4(code)}`;
-      case "wireless": return `Wireless ${hex4(code)}`;
+      case "light": return LIGHT[code] || `Lighting ${hex4(code)}`;
+      case "wireless": return WIRELESS[code] || `Wireless ${hex4(code)}`;
       case "macro": return `Macro ${code - 0xF500}`;
+      case "gamepad": return GAME[code];
       default: return hex4(code);
     }
   }
 
   const WRITABLE = ["special", "key", "combo", "media", "mouse"];
-  function canAssign(code) {
+  function canAssign(code, full = false) {
     if (!Number.isInteger(code) || code < 0 || code > 0xFFFF) return false;
+    if (full && wire(code) in SPECIAL) return true;
     const c = classify(code);
     if (c === "combo") {
       const p = comboParts(code);
@@ -489,7 +886,7 @@
   }
 
   const keys = {
-    HID, MEDIA, MOUSE, MODS, classify, describe, comboParts, makeCombo, canAssign, hex4,
+    HID, MEDIA, MOUSE, FN, CONTROL, LIGHT, WIRELESS, MACROS, GAME, MODS, classify, describe, comboParts, makeCombo, canAssign, hex4,
     groups: {
       Letters: Object.keys(HID).map(Number).filter(c => c >= 4 && c <= 29),
       Numbers: Object.keys(HID).map(Number).filter(c => c >= 30 && c <= 39),
@@ -503,6 +900,16 @@
       Other: [0, 1],
     },
   };
+  keys.fullGroups = Object.assign({}, keys.groups, {
+    Layers: Object.keys(FN).map(Number),
+    Control: Object.keys(CONTROL).map(Number),
+    Lighting: Object.keys(LIGHT).map(Number),
+    Wireless: Object.keys(WIRELESS).map(Number),
+    Macros: Object.keys(MACROS).map(Number),
+    Gamepad: Object.keys(GAME).map(Number),
+    Shortcuts: [0x1152, 0x1329, 0x1807, 0x1808, 0x1815],
+    International: [135, 136, 137, 138, 139, 144, 145, 146],
+  });
 
   class Driver {
     constructor(device, opts = {}) {
@@ -544,12 +951,12 @@
       if (this.dev.opened) await this.dev.close();
     }
 
-    next() {
+    next(ms) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           this.waiter = null;
           reject(new Error("No reply from the keyboard"));
-        }, this.timeout);
+        }, ms || this.timeout);
         this.waiter = { resolve, reject, timer };
       });
     }
@@ -565,7 +972,7 @@
         }
         this.onLog("tx", f);
         this.sentCount++;
-        const wait = this.next();
+        const wait = this.next(q.timeout);
         try {
           await this.dev.sendReport(0, f);
         } catch (e) {
@@ -634,6 +1041,29 @@
       this.shake = 0;
       this.sleep = [300, 1800];
       this.higher = new Map();
+      this.macroCount = 16;
+      this.macroCapacity = 1000;
+      this.macroHeads = new Map();
+      this.macroPages = new Map();
+      this.keyColors = new Map();
+      this.caps = [0, 0, 0];
+      this.dc = !!opts.dc;
+      this.dcConfigs = new Map();
+      this.dcFrames = new Map();
+      this.dcCaps = [0, 0, 0, 0];
+      this.dcOn = false;
+      this.calibrating = false;
+      this.resets = [];
+      this.handle = { on: false, mode: 1, compat: false };
+      this.haptic = true;
+      this.screenType = opts.screen === undefined ? 0 : opts.screen;
+      this.screen = null;
+      this.boot = 0;
+      this.voices = new Map();
+      this.upload = null;
+      this.vkeys = new Map();
+      this.volume = 80;
+      this.playing = null;
     }
 
     addEventListener(t, f) { if (t === "inputreport") this.listeners.add(f); }
@@ -773,10 +1203,130 @@
         this.higher.set(q[2] * COLS + q[3], Uint8Array.from(q));
         r.set(q.slice(2), 2);
       } else if (k === 0x0D01) r.set([1, 0, this.battery], 2);
-      else return null;
+      else if (!this.more(q, k, r)) return null;
       return r;
+    }
+
+    more(q, k, r) {
+      const copy = () => r.set(q.slice(2), 2);
+      const pair = () => r.set([q[2], q[3]], 2);
+      const v = this.voices;
+      if (k === 0x020E) r.set([this.macroCount, ...put16(this.macroCapacity)], 3);
+      else if (k === 0x0701) {
+        const h = this.macroHeads.get(q[2]) || { valid: 0, actNum: 0, repNum: 1, mode: 0 };
+        r.set([q[2], h.valid, ...put16(h.actNum), ...put16(h.repNum), h.mode], 2);
+      } else if (k === 0x0702) {
+        this.macroHeads.set(q[2], { valid: q[3], actNum: u16(q, 4), repNum: u16(q, 6), mode: q[8] });
+        copy();
+      } else if (k === 0x0703) {
+        pair();
+        r.set(this.macroPages.get(q[2] * 256 + q[3]) || [], 4);
+      } else if (k === 0x0704) {
+        this.macroPages.set(q[2] * 256 + q[3], q.slice(4));
+        copy();
+      } else if (k === 0x0503 || k === 0x0504) {
+        if (k === 0x0504) this.keyColors.set(q[2] * 256 + q[3], q.slice(4));
+        pair();
+        r.set(this.keyColors.get(q[2] * 256 + q[3]) || [], 4);
+      } else if (k === 0x0506) {
+        this.caps = [q[4], q[3], q[2]];
+        copy();
+      } else if (k === 0x0212) {
+        if (q[2] !== 0) return false;
+        r[3] = this.dc ? 1 : 0;
+      } else if (k === 0x1301 || k === 0x1302) {
+        const len = (Object.values(DC_CONFIGS).find(x => x[0] === q[3]) || [])[1];
+        if (len === undefined) return false;
+        const key = q[2] * 256 + q[3];
+        if (k === 0x1302) this.dcConfigs.set(key, q.slice(4, 4 + len));
+        pair();
+        r.set(this.dcConfigs.get(key) || new Uint8Array(len), 4);
+      } else if (k === 0x1303 || k === 0x1304 || k === 0x1305) {
+        if (k !== 0x1303) this.dcFrames.set(q[2] * 256 + q[3], q.slice(4));
+        pair();
+        r.set(this.dcFrames.get(q[2] * 256 + q[3]) || [], 4);
+      } else if (k === 0x1306) {
+        this.dcCaps = Array.from(q.slice(2, 6));
+        copy();
+      } else if (k === 0x1307) {
+        if (q[2] === 0) this.dcOn = q[3] === 1;
+        r.set([q[2], this.dcOn ? 1 : 0], 2);
+      } else if (k === 0x0206) {
+        this.calibrating = q[2] === 0;
+        r[3] = q[2];
+      } else if (k === 0x0201) {
+        this.resets.push(q[2]);
+        r[3] = q[2];
+      } else if (k === 0x0403) {
+        pair();
+        for (let i = 0; i < COLS; i++) r.set(put16((q[2] + 1) * 1000 + q[3] * 100 + i), 4 + 2 * i);
+      } else if (k === 0x1001) {
+        const h = this.handle;
+        r.set([3 | (h.on ? 128 : 0), h.mode, 0x34, 0x12, 0x78, 0x56, 0x21, 0x43, 0x65, 0x87], 2);
+        r[16] = h.compat ? 1 : 0;
+      } else if (k === 0x1002) {
+        const h = this.handle;
+        if (q[2] === 0) h.on = false;
+        else if (q[2] === 1 && q[3] === 1) h.compat = true;
+        else {
+          h.on = true;
+          h.mode = q[2];
+          if (q[2] === 1) h.compat = false;
+        }
+        copy();
+      } else if (k === 0x0F08) {
+        if (q[2] === 2) this.haptic = !this.haptic;
+        else r[3] = this.haptic ? 0 : 1;
+      } else if (k === 0x0C01) r.set([this.screenType, 1], 2);
+      else if (k === 0x0C04) {
+        this.screen = { slot: q[2], frames: q[3], bytes: rd32(q, 4), chunks: [] };
+        r[2] = q[2];
+      } else if (k === 0x0C03) {
+        (this.screen || (this.screen = { chunks: [] })).chunks.push({ addr: rd32(q, 2), size: u16(q, 6), data: q.slice(8) });
+        copy();
+      } else if (k === 0x0C05) {
+        this.boot = q[2];
+        copy();
+      } else if (k === 0x0E01) r.set([1, 16, ...put16(16000), ...put16(64), ...put16(this.vkeys.size), 8, 16], 2);
+      else if (k === 0x0E02) r.set([...put16(1), ...put16(2), ...put16(3), ...put16(4)], 2);
+      else if (k === 0x0E03) {
+        this.upload = { size: rd32(q, 4), data: new Uint8Array(rd32(q, 4)) };
+        this.upload.data.set(q.slice(8, 52).subarray(0, this.upload.size));
+        r[3] = q[2];
+        r.set(q.slice(4, 8), 4);
+      } else if (k === 0x0E04) {
+        const u = this.upload, at = rd32(q, 2);
+        if (!u) r[2] = 251;
+        else {
+          const n = Math.max(0, Math.min(58, u.size - at));
+          u.data.set(q.slice(6, 6 + n), at);
+          r.set([...q.slice(2, 6), ...le32(at + n)], 3);
+        }
+      } else if (k === 0x0E05) {
+        v.set(q[2], { size: rd32(q, 4), name: q.slice(8, 44), data: this.upload && this.upload.data });
+        this.upload = null;
+        r[3] = q[2];
+        r.set(q.slice(4, 44), 4);
+      } else if (k === 0x0E06) {
+        const e = v.get(q[2]);
+        r[3] = q[2];
+        if (e) r.set([...le32(e.size), ...e.name], 4);
+        else r.fill(255, 8, 44);
+      } else if (k === 0x0E0B) {
+        if (q[2] === 2) this.volume = q[3];
+        else this.playing = q[2] === 1 ? q[3] : null;
+      } else if (k === 0x0E0C) {
+        if (q[2] === 4) v.delete(q[3]);
+        else if (q[2] === 3) this.vkeys.delete(u16(q, 4));
+      } else if (k === 0x0E0D) this.vkeys.set(u16(q, 2), { volume: q[4], number: q[5] });
+      else if (k === 0x0E0F) {
+        const e = [...this.vkeys][u16(q, 2)];
+        if (!e) r[2] = 254;
+        else r.set([...put16(e[0]), e[1].volume, e[1].number], 4);
+      } else return false;
+      return true;
     }
   }
 
-  root.XSYD = { HIGHER, SOCD, FILTERS, hasCollection, pickCommand, CAT, RATES, LAYERS, ROWS, COLS, CONNECTIONS, MODES, SIZES, ReplyError, frame, req, keys, Driver, DemoDevice };
+  root.XSYD = { HIGHER, HIGHER_EXTRA, SOCD, MACRO_MODES, MACRO_PAGE, MACRO_DELAY, RESET_SCOPES, SCREENS, VOICE_STATUS, VOICE_MAX, screenFrames, screenChunks, screenMax, wavHeader, wavCheck, voiceChunks, FILTERS, hasCollection, pickCommand, CAT, RATES, LAYERS, ROWS, COLS, CONNECTIONS, MODES, SIZES, ReplyError, frame, req, keys, Driver, DemoDevice };
 })(typeof globalThis !== "undefined" ? globalThis : window);
