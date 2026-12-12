@@ -187,6 +187,31 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         </div>
       </div>
 
+      <div class="item hidden" id="dynItem">
+        <div class="head">
+          <div>
+            <div class="t">Dynamic DPI curve</div>
+            <div class="d">Scales your DPI with hand speed: slow movements stay at your set DPI, fast
+              flicks get a multiplier. Pick a preset or set five points of your own. Speed is in sensor
+              counts per millisecond. Leave it off for the plain one-to-one feel.</div>
+          </div>
+          <input type="checkbox" class="sw" id="dynOn">
+        </div>
+        <div class="hidden" id="dynBody">
+          <div class="seg" id="segDyn"></div>
+          <svg id="dynChart" viewBox="0 0 320 150" width="320" height="150" role="img"
+               aria-label="Dynamic DPI curve" style="display:block;margin-top:14px;max-width:100%"></svg>
+          <div class="hidden" id="dynCustom">
+            <table class="dyntab" style="margin-top:10px;border-spacing:8px 6px">
+              <thead><tr><th style="text-align:left;font-weight:500;color:var(--dim)">Point</th>
+                <th style="text-align:left;font-weight:500;color:var(--dim)">Speed</th>
+                <th style="text-align:left;font-weight:500;color:var(--dim)">Multiplier</th></tr></thead>
+              <tbody id="dynRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div class="sect">Motion processing</div>
       <div class="item row">
         <div>
@@ -551,7 +576,8 @@ const BM_CMD = { SetReportRate:1, SetDpi:2, SetSilentHeight:3, GetBatteryLevel:7
   GetChargeRemainingTime:174, SetButtonKey:5, SetMacroKey:6, SetCurrentMouseConfig:10,
   SetDonglePairMode:130, ClearDonglePairInfo:131, GetDonglePairStatus:132,
   SetDongleLightEffect:133, GetDongleLightEffect:134,
-  GetMouseFeatureSupport:177, VirtualCenterV2:183 };
+  GetMouseFeatureSupport:177, VirtualCenterV2:183,
+  DynSensSetting:171, DynSensPreset:172 };
 
 /* BITMOUSE keeps these outside the config packet, in address space */
 const BM_ADDR = { sensorMode:74, farDistance:75, sensorAngle:2692 };
@@ -566,6 +592,35 @@ const offToBm = v => { v = offClamp(v); return v >= 0 ? v : 101 + Math.round((-v
 const offFromBm = p => p <= 100 ? p : Math.max(-OFFSET_LIMIT, -1 - Math.round((p - 101) * 99 / 100));
 const BM_FEATURE_OFFSET_V2 = 4;
 const CX_OFFSET_PIDS = new Set([0x12f7, 0x1363]);
+
+/* Dynamic DPI curve. Modes 0..3 = Classic, Natural, Jump, Custom; five points
+   of [speed in counts/ms, DPI multiplier]. The vendor only offers it on PAW3955
+   Master sensors, plus BITMOUSE models with a firmware gate of their own. */
+const DYN_MODES = [[0,'Classic'], [1,'Natural'], [2,'Jump'], [3,'Custom']];
+const DYN_PRESETS = {
+  0: [[0,1],[10,1.1],[20,1.2],[30,1.3],[40,1.4]],
+  1: [[0,1],[10,1.4],[20,1.5],[30,1.5],[40,1.5]],
+  2: [[0,1],[10,1],[20,1.5],[30,1.5],[40,1.5]],
+};
+const DYN_DEFAULT_CUSTOM = [[0,1],[65,1.2],[130,1.4],[195,1.6],[250,1.8]];
+const DYN_SPEED_MIN = [0, 2, 4, 6, 8], DYN_SPEED_MAX = 250;
+const BM_DYN_FW = { '1,8': [3,0,5], '8,1': [3,0,5], '1,16': [1,0,0] };
+const fwAtLeast = (have, want) => { for (let i = 0; i < 3; i++) if ((have[i] ?? 0) !== want[i]) return (have[i] ?? 0) > want[i]; return true; };
+const dynRatio = r => Math.max(0.1, Math.min(6, Math.round((Number.isFinite(r) ? r : 1) * 100) / 100));
+function dynNormalize(points){
+  const src = Array.isArray(points) && points.length === 5 ? points : DYN_DEFAULT_CUSTOM;
+  const out = [];
+  for (let i = 0; i < 5; i++){
+    const [sp, r] = Array.isArray(src[i]) ? src[i] : DYN_DEFAULT_CUSTOM[i];
+    let v = i === 0 ? 0 : Math.round(Number.isFinite(sp) ? sp : DYN_DEFAULT_CUSTOM[i][0]);
+    if (i > 0) v = Math.min(DYN_SPEED_MAX - (4 - i), Math.max(DYN_SPEED_MIN[i], out[i-1][0] + 1, v));
+    out.push([v, dynRatio(r)]);
+  }
+  return out;
+}
+const dynValid = pts => Array.isArray(pts) && pts.length === 5
+  && pts.every(([sp, r], i) => r >= 0.1 && r <= 6 && (i === 0 || sp > pts[i-1][0]));
+const dynPoints = d => d.mode === 3 ? dynNormalize(d.points) : DYN_PRESETS[d.mode].map(p => [...p]);
 
 /* Light UI ids, mapped to each family's own codes inside its driver.
    BITMOUSE has no Get for the light, so only COMPX reads its state back. */
@@ -717,7 +772,8 @@ class BitmouseDriver {
     Object.assign(s, await this.readBattery());
     if (s.charging != null) add('Charging', s.charging ? 'yes' : 'no');
     try { const v = await this.xfer(BM_CMD.GetDeviceVersion,{paramLen:5,cmdLen:3});
-          add('Mouse firmware', [v.u8(0),v.u8(1),v.u8(2)].join('.')); } catch{}
+          s.mouseFw = [v.u8(0),v.u8(1),v.u8(2)];
+          add('Mouse firmware', s.mouseFw.join('.')); } catch{}
     try { const v = await this.xfer(BM_CMD.GetDongleVersion,{paramLen:5,cmdLen:3,target:0});
           add('Dongle firmware', [v.u8(0),v.u8(1),v.u8(2)].join('.')); } catch{}
     try { const v = await this.xfer(BM_CMD.MouseCidMid,{paramLen:8,cmdLen:6,payload:[0]});
@@ -909,6 +965,38 @@ class BitmouseDriver {
   }
   setLight(l){ return this.xfer(BM_CMD.SetLEDLightEffect, {paramLen:6, cmdLen:3,
     payload:[[0,2,1][l.mode], [85,170,255][l.brightness], [10,15,20][l.speed]]}); }
+  dynSupported(s){
+    const min = BM_DYN_FW[s.cidMid];
+    return min ? !!s.mouseFw && fwAtLeast(s.mouseFw, min) : this.group === 'M';
+  }
+  async readDyn(){
+    const p = await this.xfer(BM_CMD.DynSensPreset, {paramLen:4, cmdLen:2, payload:[0]});
+    const preset = p.u8(1);
+    if (preset > 4) throw new Error('bad preset');
+    const d = { on: preset !== 0, mode: preset ? preset - 1 : 0, points: null, window: 20 };
+    try {
+      const v = await this.xfer(BM_CMD.DynSensSetting, {paramLen:27, cmdLen:25, payload:[0]});
+      if (v.u8(2) === 5){
+        const w = v.u16(3);
+        if (w >= 4 && w <= 64) d.window = w;
+        const pts = Array.from({length:5}, (_, i) => [i ? v.u16(5 + 4*i) : 0, v.u16(7 + 4*i) / 100]);
+        if (dynValid(pts)) d.points = pts;
+      }
+    } catch{}
+    return d;
+  }
+  async setDyn(d){
+    await this.xfer(BM_CMD.DynSensPreset, {paramLen:4, cmdLen:2,
+      payload:[1, d.on ? d.mode + 1 : 0]});
+    if (!d.on || d.mode !== 3) return;
+    const w = Math.max(4, Math.min(64, Math.round(d.window ?? 20)));
+    const payload = [1, 1, 5, w & 0xFF, w >> 8];
+    for (const [sp, r] of dynNormalize(d.points)){
+      const raw = Math.round(r * 100);
+      payload.push(sp & 0xFF, sp >> 8, raw & 0xFF, raw >> 8);
+    }
+    await this.xfer(BM_CMD.DynSensSetting, {paramLen:27, cmdLen:25, payload});
+  }
   setSensorOffset(on, x, y){ return this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4,
     payload:[1, on ? 1 : 0, offToBm(y), offToBm(x)]}); }
   setBhop(on, ms){ return this.xfer(BM_CMD.MouseBHOP, {paramLen:6, cmdLen:4,
@@ -932,7 +1020,7 @@ const CX_CMD = { GetBatteryLevel:4, SetEEPROM:7, GetEEPROM:8, RestoreFactory:9,
 
 const CX_ADDR = { reportRate:0x00, silentHeight:0x0A, dpi1:0x0C, dpi3:0x14,
   dpi5:0x1C, dpi7:0x24, funcBlock:0xA9, sensorEnable:0xB5, angle:0xBD,
-  paw3955Dpi:0x1B00, sensorOffset:0x1B50, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
+  paw3955Dpi:0x1B00, sensorOffset:0x1B50, dynSens:0x1B30, dynPoints:0x1B34, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
   key0:0x60, shortcut0:0x100, macro0:0x300 };
 const CX_MACRO_MODE = { hold:254, thiskey:253, anykey:255 };
 
@@ -1373,6 +1461,33 @@ class CompxDriver {
       throw new Error('Competitive Max is not available on this mouse/firmware');
     return this.patchSensor(4, raw);
   }
+  dynSupported(){ return this.is3955; }
+  /* 0x1B30: [on, ~, mode, ~]; 0x1B34 + 4i: [ratio lo, ratio hi, speed, 85-sum] */
+  async readDyn(){
+    const v = await this.read(CX_ADDR.dynSens, 4);
+    const ok = (a, b) => ((v.u8(a) + v.u8(b)) & 0xFF) === 85;
+    if (!ok(0, 1) || !ok(2, 3) || v.u8(2) > 3) throw new Error('dynamic curve unreadable');
+    const d = { on: v.u8(0) === 1, mode: v.u8(2), points: null };
+    try {
+      const pts = [];
+      for (let i = 0; i < 5; i++){
+        const p = await this.read(CX_ADDR.dynPoints + 4*i, 4);
+        if (((85 - ((p.u8(0) + p.u8(1) + p.u8(2)) & 0xFF)) & 0xFF) !== p.u8(3)) throw 0;
+        pts.push([i === 0 ? 0 : p.u8(2), (p.u8(0) | (p.u8(1) << 8)) / 100]);
+      }
+      if (dynValid(pts)) d.points = pts;
+    } catch{}
+    return d;
+  }
+  async setDyn(d){
+    await this.write(CX_ADDR.dynSens, [...CompxDriver.pair(d.on ? 1 : 0), ...CompxDriver.pair(d.mode)]);
+    const pts = dynPoints(d);
+    for (let i = 0; i < 5; i++){
+      const raw = Math.round(dynRatio(pts[i][1]) * 100), lo = raw & 0xFF, hi = raw >> 8;
+      const sp = i === 0 ? 0 : Math.max(DYN_SPEED_MIN[i], Math.min(DYN_SPEED_MAX, pts[i][0]));
+      await this.write(CX_ADDR.dynPoints + 4*i, [lo, hi, sp, (85 - ((lo + hi + sp) & 0xFF)) & 0xFF]);
+    }
+  }
   setSensorOffset(on, x, y){
     x = offClamp(x); y = -offClamp(y);
     return this.write(CX_ADDR.sensorOffset,
@@ -1608,6 +1723,65 @@ $('#offReset').onclick = async () => {
   if (await writeOff()) toast('Sensor offset back to origin');
   else { sensorOff = prev; $('#offX').value = prev.x; $('#offY').value = prev.y; showOff(); }
 };
+
+let dyn = null, dynTimer = null;
+function drawDyn(){
+  const svg = $('#dynChart'), pts = dynPoints(dyn);
+  const xMax = dyn.mode === 3 ? 260 : 60, yMax = dyn.mode === 3 ? Math.max(2, Math.ceil(Math.max(...pts.map(p => p[1])) + 0.2)) : 1.6;
+  const X = v => 30 + v / xMax * 280, Y = v => 130 - v / yMax * 120;
+  const line = [...pts, [xMax, pts[4][1]]].map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(' ');
+  svg.innerHTML = `<line x1="30" y1="130" x2="310" y2="130" stroke="var(--line2)"/>`
+    + `<line x1="30" y1="10" x2="30" y2="130" stroke="var(--line2)"/>`
+    + `<line x1="30" y1="${Y(1).toFixed(1)}" x2="310" y2="${Y(1).toFixed(1)}" stroke="var(--line2)" stroke-dasharray="3 3"/>`
+    + `<text x="24" y="${(Y(1) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--dim)">1×</text>`
+    + `<text x="24" y="14" text-anchor="end" font-size="10" fill="var(--dim)">${yMax}×</text>`
+    + `<text x="310" y="145" text-anchor="end" font-size="10" fill="var(--dim)">${xMax} counts/ms</text>`
+    + `<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2"/>`
+    + pts.map(([a, b]) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="3" fill="var(--ink)"/>`).join('');
+}
+function showDyn(){
+  $('#dynOn').checked = dyn.on;
+  $('#dynBody').classList.toggle('hidden', !dyn.on);
+  mark('#segDyn', dyn.mode);
+  $('#dynCustom').classList.toggle('hidden', dyn.mode !== 3);
+  if (dyn.mode === 3){
+    const pts = dynNormalize(dyn.points);
+    $('#dynRows').replaceChildren(...pts.map(([sp, r], i) => {
+      const tr = document.createElement('tr');
+      const cell = (val, attrs, onSet) => {
+        const td = document.createElement('td'), inp = document.createElement('input');
+        inp.type = 'number'; Object.assign(inp, attrs); inp.value = val;
+        inp.onchange = () => onSet(parseFloat(inp.value));
+        td.append(inp); return td;
+      };
+      const lbl = document.createElement('td'); lbl.textContent = i + 1;
+      tr.append(lbl,
+        cell(sp, { min: DYN_SPEED_MIN[i], max: DYN_SPEED_MAX, step: 1, disabled: i === 0,
+                   ariaLabel: `Point ${i + 1} speed` }, v => editDyn(i, 0, v)),
+        cell(r, { min: 0.1, max: 6, step: 0.01, ariaLabel: `Point ${i + 1} multiplier` }, v => editDyn(i, 1, v)));
+      return tr;
+    }));
+  }
+  drawDyn();
+}
+const dynText = () => dyn.on ? `Dynamic DPI ${DYN_MODES[dyn.mode][1]}` : 'Dynamic DPI off';
+async function pushDyn(next){
+  const prev = dyn;
+  dyn = next; showDyn();
+  try { await drv.setDyn(dyn); toast(dynText()); return true; }
+  catch { dyn = prev; showDyn(); toast('Could not save — try again', 1); return false; }
+}
+function editDyn(i, k, v){
+  const pts = dynNormalize(dyn.points).map(p => [...p]);
+  if (Number.isFinite(v)) pts[i][k] = v;
+  clearTimeout(dynTimer);
+  dynTimer = setTimeout(() => pushDyn({ ...dyn, points: dynNormalize(pts) }), 160);
+}
+$('#dynOn').onchange = e => pushDyn({ ...dyn, on: e.target.checked });
+buildSeg('#segDyn', DYN_MODES, async v => {
+  const next = { ...dyn, mode: v, points: v === 3 ? dynNormalize(dyn.points) : dyn.points };
+  await pushDyn(next);
+});
 
 const onLodLevel = async (code, label) => {
   await drv.setLodLevel(code);
@@ -2435,6 +2609,7 @@ async function attach(picked){
   drv = family === 'cx'
     ? new CompxDriver(picked, group)
     : new BitmouseDriver(picked, flags.includes('r'));
+  drv.group ??= group;
   drv.pidKey = pidKey;
   drv.isReceiver = flags.includes('r');
   drv.rlType = drv.isReceiver ? (RL_TYPE[pidKey] ?? 'full') : null;
@@ -2491,6 +2666,7 @@ function disconnected(){
   clearTimeout(lodTimer);
   clearTimeout(angleTimer);
   clearTimeout(offTimer);
+  clearTimeout(dynTimer);
   stopRecording();
   $('#btnEditor').classList.add('hidden');
   $('#btnEditor').innerHTML = '';
@@ -2525,6 +2701,8 @@ function disconnected(){
   $('#offX').value = 0; $('#offY').value = 0; $('#offOn').checked = false;
   $('#offItem').classList.add('hidden');
   showOff();
+  dyn = null;
+  $('#dynItem').classList.add('hidden');
   toast('Mouse disconnected', 1);
 }
 
@@ -2563,6 +2741,8 @@ function makeDemoMouse(){
       case 74: put([0, 1, 24, 0, 0, 0]); break;
       case 34: put([0, 1, 200, 0]); break;
       case 177: put([4]); break;
+      case 172: if (p[0] === 1) st.dynPreset = p[1]; put([p[0], st.dynPreset ?? 0]); break;
+      case 171: if (p[0] === 1) st.dynSet = p.slice(1, 25); put([p[0], ...(st.dynSet || [0, 5, 20, 0])]); break;
       case 183: if (p[0] === 1) st.off = [p[1], p[2], p[3]]; put([p[0], ...(st.off || [0, 0, 0])]); break;
       case 23: { const a = p[0] | (p[1] << 8), n = p[2]; put([p[0], p[1], n, ...mem.slice(a, a + n)]); break; }
       case 5: { const [idx, c, x, y, z] = p;
@@ -2664,6 +2844,7 @@ function snapshot(){
   else put('lodCode', pressedVal('#segLod'));
   if (lastS?.angleDeg != null) s.angle = { on: angleOn, deg: angleDeg };
   if (lastS?.sensorOffset) s.sensorOffset = { ...sensorOff };
+  if (lastS?.dyn && dyn) s.dyn = { on: dyn.on, mode: dyn.mode, points: dynNormalize(dyn.points) };
   const tog = {};
   for (const [f, id] of [['motionSync','movesync'], ['lineCorr','linecorr'], ['ripple','ripple'], ['farDist','fardist']])
     if (lastS?.[f] != null) tog[f] = $('#' + id).checked;
@@ -2748,6 +2929,10 @@ function planShare(cfg){
   if (c.angle && typeof c.angle === 'object' && lastS?.angleDeg != null){
     const deg = clampInt(c.angle.deg, -ANGLE_LIMIT, ANGLE_LIMIT, 0), on = !!c.angle.on;
     add(on ? `Sensor rotation ${deg > 0 ? '+' : ''}${deg}°` : 'Sensor rotation off', () => drv.setAngle(on, deg));
+  }
+  if (c.dyn && typeof c.dyn === 'object' && lastS?.dyn && dyn){
+    const mode = clampInt(c.dyn.mode, 0, 3, 0), next = { ...dyn, on: !!c.dyn.on, mode, points: dynNormalize(c.dyn.points) };
+    add(next.on ? `Dynamic DPI ${DYN_MODES[mode][1]}` : 'Dynamic DPI off', async () => { await drv.setDyn(next); dyn = next; showDyn(); });
   }
   if (c.sensorOffset && typeof c.sensorOffset === 'object' && lastS?.sensorOffset){
     const on = !!c.sensorOffset.on, x = offClamp(c.sensorOffset.x), y = offClamp(c.sensorOffset.y);
@@ -2909,10 +3094,14 @@ async function readAll(){
         drv.group = g; drv.is3955 = g === 'M';
         log('', 'NOTE', `sensor resolved from CID/MID, DPI group ${g}`);
       }
+      else if (g && drv instanceof BitmouseDriver) drv.group = g;
       setLodMode(named[1].includes('u'), named[1].includes('7'));
     }
     info.push(['CID,MID', s.cidMid]);
   }
+
+  if (drv.readDyn && (DEMO || drv.dynSupported(s)))
+    try { s.dyn = await drv.readDyn(); } catch{}
 
   const fam = drv.constructor.family;
   const cidKey = s.cidMid && `${fam}:${s.cidMid}`;
@@ -2954,6 +3143,12 @@ async function readAll(){
     $('#angleOn').checked = angleOn;
     showAngle();
     info.push(['Sensor rotation', angleOn ? angleText() : 'off']);
+  }
+  $('#dynItem').classList.toggle('hidden', !s.dyn);
+  if (s.dyn){
+    dyn = { ...s.dyn, points: s.dyn.points ? dynNormalize(s.dyn.points) : null };
+    showDyn();
+    info.push(['Dynamic DPI', dyn.on ? DYN_MODES[dyn.mode][1] : 'off']);
   }
   $('#offItem').classList.toggle('hidden', !s.sensorOffset);
   if (s.sensorOffset){
