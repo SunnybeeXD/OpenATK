@@ -1740,7 +1740,7 @@ function showOff(){
 (() => {
   /* the button editor's drawing, ids renamed so its hidden copy can't break these gradients */
   $('#offArt').outerHTML = mouseDiagram(true)
-    .replace(/(id="|url\(#|href="#)dg/g, '$1off')
+    .replace(/(id="|url\(#|href="#)dg/g, '$1offdg')
     .replace('<svg viewBox="228 84 500 820" role="img" aria-label="Mouse buttons">',
              '<svg x="-0.5" y="-1.5" width="184" height="300" viewBox="228 84 500 820" aria-hidden="true">');
   const svg = $('#offStage'), pt = $('#offPoint');
