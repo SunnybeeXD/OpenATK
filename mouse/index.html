@@ -221,7 +221,8 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
           </div>
           <input type="checkbox" class="sw" id="offOn">
         </div>
-        <div class="hidden" id="offBody">
+        <div class="hidden" id="offBody" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+          <div style="flex:1 1 360px;min-width:0">
           <div class="slider"><span class="lbl">Left / right</span>
             <input type="range" id="offX" min="-100" max="100" step="1" value="0">
             <output id="offXOut">0</output></div>
@@ -229,6 +230,29 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
             <input type="range" id="offY" min="-100" max="100" step="1" value="0">
             <output id="offYOut">0</output></div>
           <div class="slider"><button class="btn ghost" id="offReset">Back to origin</button></div>
+          </div>
+          <figure style="margin:0;flex:0 0 auto;text-align:center">
+            <svg id="offStage" viewBox="0 0 200 300" width="200" height="300" role="img"
+                 aria-label="Mouse top view with the original and virtual sensor points. Drag the virtual point to move it."
+                 style="display:block;touch-action:none;user-select:none">
+              <rect x="40" y="20" width="120" height="260" rx="60" fill="var(--card)" stroke="var(--line2)" stroke-width="2"/>
+              <path d="M40 80 A60 60 0 0 1 100 20 V95 H40 Z" fill="none" stroke="var(--line2)" stroke-width="1"/>
+              <path d="M160 80 A60 60 0 0 0 100 20 V95 H160 Z" fill="none" stroke="var(--line2)" stroke-width="1"/>
+              <rect x="92" y="40" width="16" height="34" rx="6" fill="var(--line2)"/>
+              <line x1="100" y1="10" x2="100" y2="290" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
+              <line x1="10" y1="150" x2="190" y2="150" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
+              <line id="offLink" x1="100" y1="150" x2="100" y2="150" stroke="var(--ink)" stroke-width="1.5"/>
+              <circle cx="100" cy="150" r="4" fill="var(--bg,#0b0b0b)" stroke="var(--ink)" stroke-width="1.5"/>
+              <g id="offPoint" style="cursor:grab">
+                <circle r="14" fill="transparent"/>
+                <circle r="10" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>
+                <circle r="4" fill="var(--ink)"/>
+              </g>
+              <text id="offLabel" x="100" y="150" font-size="11" fill="var(--dim)" font-family="var(--mono)"></text>
+            </svg>
+            <figcaption style="font-size:12px;color:var(--dim);margin-top:8px">
+              &#9675; Original point &nbsp; &#9679; Virtual point</figcaption>
+          </figure>
         </div>
       </div>
 
@@ -1695,11 +1719,47 @@ $('#angle').oninput = e => {
 /* Offset writes its switch and both axes in one frame. Shown only when the
    driver read the feature back from the mouse, so unsupported mice never see it. */
 let sensorOff = { on: false, x: 0, y: 0 }, offTimer = null;
+const OFF_SX = 0.55, OFF_SY = 1.2;
 function showOff(){
   $('#offXOut').textContent = sensorOff.x;
   $('#offYOut').textContent = sensorOff.y;
   $('#offBody').classList.toggle('hidden', !sensorOff.on);
+  const px = 100 + sensorOff.x * OFF_SX, py = 150 - sensorOff.y * OFF_SY;
+  $('#offPoint').setAttribute('transform', `translate(${px} ${py})`);
+  const link = $('#offLink');
+  link.setAttribute('x2', px); link.setAttribute('y2', py);
+  link.style.display = sensorOff.x || sensorOff.y ? '' : 'none';
+  const lbl = $('#offLabel');
+  lbl.textContent = `${sensorOff.x},${sensorOff.y}`;
+  lbl.setAttribute('x', px + (px > 130 ? -16 : 16));
+  lbl.setAttribute('y', py + 4);
+  lbl.setAttribute('text-anchor', px > 130 ? 'end' : 'start');
 }
+(() => {
+  const svg = $('#offStage'), pt = $('#offPoint');
+  let drag = false;
+  const move = e => {
+    const r = svg.getBoundingClientRect();
+    const vx = (e.clientX - r.left) * 200 / r.width, vy = (e.clientY - r.top) * 300 / r.height;
+    sensorOff.x = offClamp((vx - 100) / OFF_SX);
+    sensorOff.y = offClamp((150 - vy) / OFF_SY);
+    $('#offX').value = sensorOff.x; $('#offY').value = sensorOff.y;
+    showOff();
+  };
+  pt.addEventListener('pointerdown', e => {
+    if (!sensorOff.on) return;
+    drag = true; pt.setPointerCapture(e.pointerId); pt.style.cursor = 'grabbing'; e.preventDefault();
+  });
+  pt.addEventListener('pointermove', e => { if (drag) move(e); });
+  const end = async () => {
+    if (!drag) return;
+    drag = false; pt.style.cursor = 'grab';
+    clearTimeout(offTimer);
+    if (await writeOff()) toast(offText());
+  };
+  pt.addEventListener('pointerup', end);
+  pt.addEventListener('pointercancel', end);
+})();
 async function writeOff(){
   try { await drv.setSensorOffset(sensorOff.on, sensorOff.x, sensorOff.y); return true; }
   catch { toast('Could not save — try again', 1); return false; }
