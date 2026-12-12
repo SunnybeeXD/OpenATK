@@ -135,7 +135,7 @@ body.app #addTab{margin-left:auto}
     <a class="pick" href="#" id="pickKeyboard" data-kind="keyboard">
       <div class="img"><img src="assets/keyboard.svg" alt=""></div>
       <b>Keyboard</b>
-      <em>ATK and XSYD-platform keyboards: trigger travel, rapid trigger, remap</em>
+      <em>ATK, XSYD-platform and Venom keyboards: trigger travel, rapid trigger, remap</em>
       <span class="go">Open keyboard configurator &rarr;</span>
     </a>
   </div>
@@ -143,7 +143,7 @@ body.app #addTab{margin-left:auto}
   <div id="anyWrap">
     <div class="or">or</div>
     <button class="btn" id="connectAny">Connect a device</button>
-    <p class="note">Works with ATK, Rapoo, RAWM, G-Wolves, Finalmouse, WLmouse and XSYD-platform keyboards, all in one list. Pick one or several with Ctrl or Shift.</p>
+    <p class="note">Works with ATK, Rapoo, RAWM, G-Wolves, Finalmouse, WLmouse, XSYD-platform and Venom keyboards, all in one list. Pick one or several with Ctrl or Shift.</p>
   </div>
   </div>
   <p class="note warn hidden" id="unsupported"></p>
@@ -192,12 +192,13 @@ const BRANDS = [
   brand('fm', 'Finalmouse', [{ vendorId: 0x361D, productId: 0x100 }, ...byVid(0x361D, [0x300, 0x301, 0x310, 0x311], { usagePage: 0xFF00 })]),
   brand('wlmouse', 'WLmouse', WLM.filters),
   brand('xsyd', 'XSYD', [{ usagePage: 0xFFB0, usage: 0x01 }, { usagePage: 0xFF80, usage: 0x01 }]),
+  brand('venom', 'Venom', [{ vendorId: 0x534B, usagePage: 0xFF53, usage: 0x61 }]),
 ];
 const ALL_FILTERS = BRANDS.flatMap(b => b.filters);
 const KEYS = ['mouse', 'keyboard', ...BRANDS.slice(1).map(b => b.id)];
 const kname = k => k === 'mouse' ? 'Mouse' : k === 'keyboard' ? 'Keyboard' : BRANDS.find(b => b.id === k).name;
-const fallbackName = k => k === 'keyboard' ? 'ATK keyboard' : k === 'mouse' ? 'ATK mouse' : k === 'xsyd' ? 'XSYD keyboard' : kname(k) + ' mouse';
-const STOCK = { keyboard: 'assets/keyboard.svg', rapoo: 'assets/rapoo/vt9-white.png', wlmouse: 'assets/wlmouse/beast-mini.png', fm: 'assets/slx-nightfall.webp', rawm: 'assets/rawm/leviathan-v4-gt.png', gwolves: 'assets/gwolves/hts-plus-pro-white.png', xsyd: 'assets/xsyd/keyboard.svg' };
+const fallbackName = k => k === 'keyboard' ? 'ATK keyboard' : k === 'mouse' ? 'ATK mouse' : k === 'xsyd' ? 'XSYD keyboard' : k === 'venom' ? 'Venom keyboard' : kname(k) + ' mouse';
+const STOCK = { keyboard: 'assets/keyboard.svg', rapoo: 'assets/rapoo/vt9-white.png', wlmouse: 'assets/wlmouse/beast-mini.png', fm: 'assets/slx-nightfall.webp', rawm: 'assets/rawm/leviathan-v4-gt.png', gwolves: 'assets/gwolves/hts-plus-pro-white.png', xsyd: 'assets/xsyd/keyboard.svg', venom: 'assets/venom/keyboard.svg' };
 
 let toastTimer;
 function toast(msg){
@@ -466,8 +467,8 @@ async function addDevices(){
 
 async function pick(kind){
   if (!HAS_HID){ toast($('#unsupported').textContent || 'This browser can\u2019t talk to USB devices.'); return; }
-  const xsyd = BRANDS.find(b => b.id === 'xsyd').filters;
-  const filters = kind === 'keyboard' ? [...KEYBOARDS, ...xsyd] : MICE;
+  const boards = ['xsyd', 'venom'].flatMap(id => BRANDS.find(b => b.id === id).filters);
+  const filters = kind === 'keyboard' ? [...KEYBOARDS, ...boards] : MICE;
   let got;
   try { got = await navigator.hid.requestDevice({ filters }); }
   catch (e) { toast(e.message); return; }

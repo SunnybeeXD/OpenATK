@@ -191,7 +191,7 @@ test("the hub claims only devices no other brand claims", () => {
   const kindOf = hub.slice(kindStart, hub.indexOf("const hashFor"));
   const make = new Function("WLM", code + ";" + kindOf + ";return { BRANDS, kindOf, matches, KEYBOARDS };");
   const { BRANDS, kindOf: kind } = make(global.WLM);
-  assert.deepEqual(BRANDS.map(b => b.id), ["atk", "rapoo", "rawm", "gwolves", "fm", "wlmouse", "xsyd"]);
+  assert.deepEqual(BRANDS.map(b => b.id), ["atk", "rapoo", "rawm", "gwolves", "fm", "wlmouse", "xsyd", "venom"]);
   const dev = (vendorId, productId, usagePage, usage) => ({ vendorId, productId, collections: [{ usagePage, usage }] });
   assert.equal(kind(dev(0x373B, 1, 0xFF60, 0x61)), "keyboard");
   assert.equal(kind(dev(0x373B, 1, 0xFF05, 1)), "mouse");
