@@ -221,7 +221,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
           </div>
           <input type="checkbox" class="sw" id="offOn">
         </div>
-        <div class="hidden" id="offBody" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+        <div class="hidden" id="offBody" style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
           <div style="flex:1 1 360px;min-width:0">
           <div class="slider"><span class="lbl">Left / right</span>
             <input type="range" id="offX" min="-100" max="100" step="1" value="0">
@@ -268,15 +268,17 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         </div>
         <div class="hidden" id="dynBody">
           <div class="seg" id="segDyn"></div>
-          <svg id="dynChart" viewBox="0 0 320 150" width="320" height="150" role="img"
-               aria-label="Dynamic DPI curve" style="display:block;margin-top:14px;max-width:100%"></svg>
+          <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:14px">
+          <svg id="dynChart" viewBox="0 0 320 150" width="480" height="225" role="img"
+               aria-label="Dynamic DPI curve" style="display:block;max-width:100%;flex:0 1 480px"></svg>
           <div class="hidden" id="dynCustom">
-            <table class="dyntab" style="margin-top:10px;border-spacing:8px 6px">
+            <table class="dyntab" style="margin-top:-6px;border-spacing:8px 6px">
               <thead><tr><th style="text-align:left;font-weight:500;color:var(--dim)">Point</th>
                 <th style="text-align:left;font-weight:500;color:var(--dim)">Speed</th>
                 <th style="text-align:left;font-weight:500;color:var(--dim)">Multiplier</th></tr></thead>
               <tbody id="dynRows"></tbody>
             </table>
+          </div>
           </div>
         </div>
       </div>
