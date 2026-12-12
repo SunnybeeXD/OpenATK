@@ -120,7 +120,7 @@ test("page is wired for embed, demo and CSP like the other pages", () => {
 
 test("new files have no em dashes and protocol code has no comments", () => {
   for (const f of ["venom/index.html", "venom/protocol.js", "venom/layouts.js", "docs/venom-protocol.md", "assets/venom/keyboard.svg"]) {
-    assert.ok(!read(f).includes("—"), f);
+    assert.ok(!read(f).includes("\u2014"), f);
   }
   for (const f of ["venom/protocol.js", "venom/layouts.js"]) {
     assert.ok(!/^\s*\/\/|\/\*/m.test(read(f)), f);
