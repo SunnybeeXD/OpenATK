@@ -197,7 +197,7 @@ label.inline{font-size:13px;color:var(--dim);display:flex;align-items:center;gap
 .btnart{position:sticky;top:20px;padding:16px 10px;border:1px solid var(--line);border-radius:var(--r)}
 .btnart svg{display:block;width:160px;margin:0 auto}
 .btnart .cap{margin-top:10px;text-align:center;font:400 12px var(--mono);color:var(--dimmer);min-height:18px}
-.btnrow{display:flex;align-items:center;gap:8px 14px;padding:8px 10px;margin:0 -10px;border-radius:6px}
+.btnrow{display:flex;align-items:center;gap:8px 14px;padding:8px 0 8px 10px;margin:0 0 0 -10px;border-radius:6px}
 .btnrow:hover,.btnrow.hl{background:var(--card)}
 .btnrow .nm{flex:1 1 150px;min-width:0;font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .btnrow .nm .no{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;flex:0 0 auto;font:500 11px var(--mono);
