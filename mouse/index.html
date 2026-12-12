@@ -166,6 +166,27 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         </div>
       </div>
 
+      <div class="item hidden" id="offItem">
+        <div class="head">
+          <div>
+            <div class="t">Sensor virtual offset</div>
+            <div class="d">Moves the sensor&rsquo;s virtual centre away from its physical position, up to 100
+              either way on each axis, so the cursor follows your grip and flick habit more closely.
+              Positive is right and up. Leave it off unless you want to tune that feel.</div>
+          </div>
+          <input type="checkbox" class="sw" id="offOn">
+        </div>
+        <div class="hidden" id="offBody">
+          <div class="slider"><span class="lbl">Left / right</span>
+            <input type="range" id="offX" min="-100" max="100" step="1" value="0">
+            <output id="offXOut">0</output></div>
+          <div class="slider"><span class="lbl">Down / up</span>
+            <input type="range" id="offY" min="-100" max="100" step="1" value="0">
+            <output id="offYOut">0</output></div>
+          <div class="slider"><button class="btn ghost" id="offReset">Back to origin</button></div>
+        </div>
+      </div>
+
       <div class="sect">Motion processing</div>
       <div class="item row">
         <div>
@@ -529,10 +550,22 @@ const BM_CMD = { SetReportRate:1, SetDpi:2, SetSilentHeight:3, GetBatteryLevel:7
   MouseCidMid:74, GetDongleVersion:136, SetLEDLightEffect:20, MouseBHOP:34,
   GetChargeRemainingTime:174, SetButtonKey:5, SetMacroKey:6, SetCurrentMouseConfig:10,
   SetDonglePairMode:130, ClearDonglePairInfo:131, GetDonglePairStatus:132,
-  SetDongleLightEffect:133, GetDongleLightEffect:134 };
+  SetDongleLightEffect:133, GetDongleLightEffect:134,
+  GetMouseFeatureSupport:177, VirtualCenterV2:183 };
 
 /* BITMOUSE keeps these outside the config packet, in address space */
 const BM_ADDR = { sensorMode:74, farDistance:75, sensorAngle:2692 };
+
+/* Sensor virtual offset 2.0. Both families keep x and y as -100..100 with +x
+   right and +y up in the UI. BITMOUSE sends 0, 1..100, 101..200 for negatives
+   and asks the mouse whether it has the feature; COMPX stores two int8 and
+   only the two PIDs the vendor flags are known to have it. */
+const OFFSET_LIMIT = 100;
+const offClamp = v => Number.isFinite(v) ? Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(v))) : 0;
+const offToBm = v => { v = offClamp(v); return v >= 0 ? v : 101 + Math.round((-v - 1) * 100 / 99); };
+const offFromBm = p => p <= 100 ? p : Math.max(-OFFSET_LIMIT, -1 - Math.round((p - 101) * 99 / 100));
+const BM_FEATURE_OFFSET_V2 = 4;
+const CX_OFFSET_PIDS = new Set([0x12f7, 0x1363]);
 
 /* Light UI ids, mapped to each family's own codes inside its driver.
    BITMOUSE has no Get for the light, so only COMPX reads its state back. */
@@ -749,6 +782,14 @@ class BitmouseDriver {
 
     try { const v = await this.xfer(BM_CMD.MouseBHOP, {paramLen:6, cmdLen:4, payload:[0]});
           s.bhop = { on: !!v.u8(1), ms: v.u16(2) || 200 }; } catch{}
+    try {
+      const f = await this.xfer(BM_CMD.GetMouseFeatureSupport, {paramLen:3, cmdLen:1});
+      if (f.u8(0) & BM_FEATURE_OFFSET_V2){
+        const v = await this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4, payload:[0]});
+        if (v.u8(2) <= 201 && v.u8(3) <= 201)
+          s.sensorOffset = { on: v.u8(1) === 1, x: offFromBm(v.u8(3)), y: offFromBm(v.u8(2)) };
+      }
+    } catch{}
     /* int32, assumed seconds — only shown while actually charging */
     try { if (s.charging){
             const v = await this.xfer(BM_CMD.GetChargeRemainingTime,{paramLen:6,cmdLen:4});
@@ -868,6 +909,8 @@ class BitmouseDriver {
   }
   setLight(l){ return this.xfer(BM_CMD.SetLEDLightEffect, {paramLen:6, cmdLen:3,
     payload:[[0,2,1][l.mode], [85,170,255][l.brightness], [10,15,20][l.speed]]}); }
+  setSensorOffset(on, x, y){ return this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4,
+    payload:[1, on ? 1 : 0, offToBm(y), offToBm(x)]}); }
   setBhop(on, ms){ return this.xfer(BM_CMD.MouseBHOP, {paramLen:6, cmdLen:4,
     payload:[1, on ? 1 : 0, ms & 0xFF, (ms>>8) & 0xFF]}); }
   setToggle(key, on){
@@ -889,7 +932,7 @@ const CX_CMD = { GetBatteryLevel:4, SetEEPROM:7, GetEEPROM:8, RestoreFactory:9,
 
 const CX_ADDR = { reportRate:0x00, silentHeight:0x0A, dpi1:0x0C, dpi3:0x14,
   dpi5:0x1C, dpi7:0x24, funcBlock:0xA9, sensorEnable:0xB5, angle:0xBD,
-  paw3955Dpi:0x1B00, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
+  paw3955Dpi:0x1B00, sensorOffset:0x1B50, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
   key0:0x60, shortcut0:0x100, macro0:0x300 };
 const CX_MACRO_MODE = { hold:254, thiskey:253, anykey:255 };
 
@@ -1038,6 +1081,16 @@ class CompxDriver {
 
     try { const v = await this.xfer(CX_CMD.GetFarDistanceMode);
           s.farDist = !!v.u8(0); } catch{}
+
+    /* [on, ~on, x, y, ~(x+y)] with x, y as int8; the UI's +y is up and the
+       stored y is the opposite way round */
+    if (CX_OFFSET_PIDS.has(this.device.productId)) try {
+      const v = await this.read(CX_ADDR.sensorOffset, 5);
+      const on = v.u8(0), x = (v.u8(2) << 24) >> 24, y = (v.u8(3) << 24) >> 24;
+      if (((on + v.u8(1)) & 0xFF) === 85 && ((85 - (x + y)) & 0xFF) === v.u8(4)
+          && Math.abs(x) <= OFFSET_LIMIT && Math.abs(y) <= OFFSET_LIMIT)
+        s.sensorOffset = { on: on === 1, x, y: -y };
+    } catch{}
 
     try {
       const stages = await this.readStages(s.stageCount >= 1 && s.stageCount <= 8 ? s.stageCount : 4);
@@ -1320,6 +1373,11 @@ class CompxDriver {
       throw new Error('Competitive Max is not available on this mouse/firmware');
     return this.patchSensor(4, raw);
   }
+  setSensorOffset(on, x, y){
+    x = offClamp(x); y = -offClamp(y);
+    return this.write(CX_ADDR.sensorOffset,
+      [...CompxDriver.pair(on ? 1 : 0), x & 0xFF, y & 0xFF, (85 - (x + y)) & 0xFF]);
+  }
   setAngle(on, deg){ return this.write(CX_ADDR.angle,
     [...CompxDriver.pair(angleToByte(deg)), ...CompxDriver.pair(on ? 1 : 0)]); }
   async setToggle(key, on){
@@ -1512,6 +1570,43 @@ $('#angle').oninput = e => {
   angleTimer = setTimeout(async () => {
     if (await writeAngle()) toast(`Sensor rotation ${angleText()}`);
   }, 160);
+};
+
+/* Offset writes its switch and both axes in one frame. Shown only when the
+   driver read the feature back from the mouse, so unsupported mice never see it. */
+let sensorOff = { on: false, x: 0, y: 0 }, offTimer = null;
+function showOff(){
+  $('#offXOut').textContent = sensorOff.x;
+  $('#offYOut').textContent = sensorOff.y;
+  $('#offBody').classList.toggle('hidden', !sensorOff.on);
+}
+async function writeOff(){
+  try { await drv.setSensorOffset(sensorOff.on, sensorOff.x, sensorOff.y); return true; }
+  catch { toast('Could not save — try again', 1); return false; }
+}
+const offText = () => `Sensor offset ${sensorOff.x}, ${sensorOff.y}`;
+$('#offOn').onchange = async e => {
+  sensorOff.on = e.target.checked;
+  showOff();
+  if (await writeOff()) toast(sensorOff.on ? offText() : 'Sensor offset off');
+  else { sensorOff.on = !sensorOff.on; e.target.checked = sensorOff.on; showOff(); }
+};
+const offInput = axis => e => {
+  sensorOff[axis] = offClamp(parseInt(e.target.value, 10));
+  showOff();
+  clearTimeout(offTimer);
+  offTimer = setTimeout(async () => { if (await writeOff()) toast(offText()); }, 160);
+};
+$('#offX').oninput = offInput('x');
+$('#offY').oninput = offInput('y');
+$('#offReset').onclick = async () => {
+  clearTimeout(offTimer);
+  const prev = sensorOff;
+  sensorOff = { ...prev, x: 0, y: 0 };
+  $('#offX').value = 0; $('#offY').value = 0;
+  showOff();
+  if (await writeOff()) toast('Sensor offset back to origin');
+  else { sensorOff = prev; $('#offX').value = prev.x; $('#offY').value = prev.y; showOff(); }
 };
 
 const onLodLevel = async (code, label) => {
@@ -2395,6 +2490,7 @@ function disconnected(){
   clearTimeout(pushTimer);
   clearTimeout(lodTimer);
   clearTimeout(angleTimer);
+  clearTimeout(offTimer);
   stopRecording();
   $('#btnEditor').classList.add('hidden');
   $('#btnEditor').innerHTML = '';
@@ -2425,6 +2521,10 @@ function disconnected(){
   $('#angle').value = 0;
   $('#angleOn').checked = false;
   showAngle();
+  sensorOff = { on: false, x: 0, y: 0 };
+  $('#offX').value = 0; $('#offY').value = 0; $('#offOn').checked = false;
+  $('#offItem').classList.add('hidden');
+  showOff();
   toast('Mouse disconnected', 1);
 }
 
@@ -2462,6 +2562,8 @@ function makeDemoMouse(){
       case 136: put([2, 1, 7]); break;
       case 74: put([0, 1, 24, 0, 0, 0]); break;
       case 34: put([0, 1, 200, 0]); break;
+      case 177: put([4]); break;
+      case 183: if (p[0] === 1) st.off = [p[1], p[2], p[3]]; put([p[0], ...(st.off || [0, 0, 0])]); break;
       case 23: { const a = p[0] | (p[1] << 8), n = p[2]; put([p[0], p[1], n, ...mem.slice(a, a + n)]); break; }
       case 5: { const [idx, c, x, y, z] = p;
         const stored = c === 1 ? [1,0,y,0,0] : c === 3 ? [3,x,0,y,z] : c === 2 ? [2,0,0,y,z] : c === 5 ? [5,0,x,y,z] : [c,0,0,0,0];
@@ -2561,6 +2663,7 @@ function snapshot(){
   if (!$('#lodSlider').classList.contains('hidden')) put('lodMm', parseFloat($('#lod').value));
   else put('lodCode', pressedVal('#segLod'));
   if (lastS?.angleDeg != null) s.angle = { on: angleOn, deg: angleDeg };
+  if (lastS?.sensorOffset) s.sensorOffset = { ...sensorOff };
   const tog = {};
   for (const [f, id] of [['motionSync','movesync'], ['lineCorr','linecorr'], ['ripple','ripple'], ['farDist','fardist']])
     if (lastS?.[f] != null) tog[f] = $('#' + id).checked;
@@ -2645,6 +2748,10 @@ function planShare(cfg){
   if (c.angle && typeof c.angle === 'object' && lastS?.angleDeg != null){
     const deg = clampInt(c.angle.deg, -ANGLE_LIMIT, ANGLE_LIMIT, 0), on = !!c.angle.on;
     add(on ? `Sensor rotation ${deg > 0 ? '+' : ''}${deg}°` : 'Sensor rotation off', () => drv.setAngle(on, deg));
+  }
+  if (c.sensorOffset && typeof c.sensorOffset === 'object' && lastS?.sensorOffset){
+    const on = !!c.sensorOffset.on, x = offClamp(c.sensorOffset.x), y = offClamp(c.sensorOffset.y);
+    add(on ? `Sensor offset ${x}, ${y}` : 'Sensor offset off', () => drv.setSensorOffset(on, x, y));
   }
   const names = { motionSync:'Movement smoothing', lineCorr:'Straight line correction', ripple:'Ripple correction', farDist:'Long range mode' };
   if (c.toggles && typeof c.toggles === 'object')
@@ -2847,6 +2954,14 @@ async function readAll(){
     $('#angleOn').checked = angleOn;
     showAngle();
     info.push(['Sensor rotation', angleOn ? angleText() : 'off']);
+  }
+  $('#offItem').classList.toggle('hidden', !s.sensorOffset);
+  if (s.sensorOffset){
+    sensorOff = { on: !!s.sensorOffset.on, x: offClamp(s.sensorOffset.x), y: offClamp(s.sensorOffset.y) };
+    $('#offX').value = sensorOff.x; $('#offY').value = sensorOff.y;
+    $('#offOn').checked = sensorOff.on;
+    showOff();
+    info.push(['Sensor offset', sensorOff.on ? `${sensorOff.x}, ${sensorOff.y}` : 'off']);
   }
   if (s.motionSync != null) $('#movesync').checked = s.motionSync;
   if (s.lineCorr   != null) $('#linecorr').checked = s.lineCorr;
