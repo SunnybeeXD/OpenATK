@@ -235,36 +235,20 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
             <svg id="offStage" viewBox="0 0 200 300" width="200" height="300" role="img"
                  aria-label="Mouse top view with the original and virtual sensor points. Drag the virtual point to move it."
                  style="display:block;touch-action:none;user-select:none">
-              <defs>
-                <linearGradient id="offShell" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#26272b"/><stop offset=".55" stop-color="#18191c"/><stop offset="1" stop-color="#111214"/></linearGradient>
-                <radialGradient id="offSheen" cx=".35" cy=".25" r=".7">
-                  <stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-                <clipPath id="offClip"><path d="M100 22C146 22 166 50 166 112V198C166 250 140 280 100 280S34 250 34 198V112C34 50 54 22 100 22Z"/></clipPath>
-              </defs>
-              <path d="M100 22C146 22 166 50 166 112V198C166 250 140 280 100 280S34 250 34 198V112C34 50 54 22 100 22Z"
-                    fill="url(#offShell)" stroke="#3a3b40" stroke-width="1.5"/>
-              <g clip-path="url(#offClip)">
-                <rect x="34" y="22" width="132" height="258" fill="url(#offSheen)"/>
-                <path d="M34 114Q100 124 166 114" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="2"/>
-                <path d="M34 115.5Q100 125.5 166 115.5" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="1"/>
-                <line x1="100" y1="22" x2="100" y2="119" stroke="#000" stroke-opacity=".55" stroke-width="2"/>
-              </g>
-              <rect x="88" y="42" width="24" height="46" rx="12" fill="#0c0d0f"/>
-              <rect x="93" y="48" width="14" height="34" rx="7" fill="#2b2d32"/>
-              <g stroke="#45474d" stroke-width="1">
-                <line x1="95" y1="55" x2="105" y2="55"/><line x1="95" y1="60" x2="105" y2="60"/><line x1="95" y1="65" x2="105" y2="65"/>
-                <line x1="95" y1="70" x2="105" y2="70"/><line x1="95" y1="75" x2="105" y2="75"/></g>
+              <g id="offArt"></g>
               <line x1="100" y1="10" x2="100" y2="290" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1.5 4" opacity=".45"/>
               <line x1="10" y1="150" x2="190" y2="150" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1.5 4" opacity=".45"/>
+              <line id="offLinkShadow" x1="100" y1="150" x2="100" y2="150" stroke="#000" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
               <line id="offLink" x1="100" y1="150" x2="100" y2="150" stroke="#e8e9ec" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round"/>
-              <circle cx="100" cy="150" r="4.5" fill="#111214" stroke="#cfd0d4" stroke-width="1.5"/>
+              <circle cx="100" cy="150" r="4.5" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="4"/>
+              <circle cx="100" cy="150" r="4.5" fill="#111214" stroke="#f4f5f7" stroke-width="1.5"/>
               <g id="offPoint" style="cursor:grab">
                 <circle r="16" fill="transparent"/>
-                <circle r="11" fill="#fff" fill-opacity=".06" stroke="#e8e9ec" stroke-width="1.5" stroke-dasharray="3.5 3"/>
-                <circle r="4" fill="#f4f5f7"/>
+                <circle r="11" fill="#000" fill-opacity=".25" stroke="#000" stroke-opacity=".6" stroke-width="4"/>
+                <circle r="11" fill="none" stroke="#f4f5f7" stroke-width="1.5" stroke-dasharray="3.5 3"/>
+                <circle r="4" fill="#f4f5f7" stroke="#000" stroke-opacity=".6" stroke-width="1"/>
               </g>
-              <text id="offLabel" x="100" y="150" font-size="11" fill="var(--dim)" font-family="var(--mono)"></text>
+              <text id="offLabel" x="100" y="150" font-size="11" font-weight="600" fill="#f4f5f7" stroke="#000" stroke-opacity=".7" stroke-width="3" paint-order="stroke" font-family="var(--mono)"></text>
             </svg>
             <figcaption style="font-size:12px;color:var(--dim);margin-top:8px">
               &#9675; Original point &nbsp; &#9679; Virtual point</figcaption>
@@ -1742,9 +1726,11 @@ function showOff(){
   $('#offBody').classList.toggle('hidden', !sensorOff.on);
   const px = 100 + sensorOff.x * OFF_SX, py = 150 - sensorOff.y * OFF_SY;
   $('#offPoint').setAttribute('transform', `translate(${px} ${py})`);
-  const link = $('#offLink');
-  link.setAttribute('x2', px); link.setAttribute('y2', py);
-  link.style.display = sensorOff.x || sensorOff.y ? '' : 'none';
+  for (const link of [$('#offLink'), $('#offLinkShadow')]){
+    link.setAttribute('x2', px); link.setAttribute('y2', py);
+    link.style.display = sensorOff.x || sensorOff.y ? '' : 'none';
+  }
+
   const lbl = $('#offLabel');
   lbl.textContent = `${sensorOff.x},${sensorOff.y}`;
   lbl.setAttribute('x', px + (px > 130 ? -16 : 16));
@@ -1752,6 +1738,11 @@ function showOff(){
   lbl.setAttribute('text-anchor', px > 130 ? 'end' : 'start');
 }
 (() => {
+  /* the button editor's drawing, ids renamed so its hidden copy can't break these gradients */
+  $('#offArt').outerHTML = mouseDiagram(true)
+    .replace(/(id="|url\(#|href="#)dg/g, '$1off')
+    .replace('<svg viewBox="228 84 500 820" role="img" aria-label="Mouse buttons">',
+             '<svg x="-0.5" y="-1.5" width="184" height="300" viewBox="228 84 500 820" aria-hidden="true">');
   const svg = $('#offStage'), pt = $('#offPoint');
   let drag = false;
   const move = e => {
@@ -2079,7 +2070,7 @@ function hlButton(i){
 
 const MOUSE_IMG = '../assets/mouse.webp';
 const mouseImg = () => `<img src="${MOUSE_IMG}" alt="Mouse">`;
-function mouseDiagram(){
+function mouseDiagram(plain = false){
   const part = (n, shape) => shape.replace('/>',
     ` fill="rgba(255,255,255,0)" class="mp" data-part="${n}"><title>${BUTTON_NAMES[n]}</title></${shape.match(/^<(\w+)/)[1]}>`);
   const label = (x, y, t) => `<g pointer-events="none" data-n="${t}"><circle cx="${x}" cy="${y}" r="22" fill="rgba(6,10,13,.82)" stroke="rgba(var(--acc-rgb),.7)" stroke-width="3"/>
@@ -2168,13 +2159,13 @@ function mouseDiagram(){
       <g fill="#ff6d0a" stroke="#ff6d0a" stroke-width="30" opacity=".55" filter="url(#dgGlow)"><use href="#dgBlade"/><use href="#dgBlade" transform="rotate(180 753.5 398)"/></g>
       <g fill="#ff7a1a" stroke="#ff7a1a" stroke-width="4"><use href="#dgBlade"/><use href="#dgBlade" transform="rotate(180 753.5 398)"/></g>
     </g>
-    ${part(0, '<path d="M467.0 114.0C459.2 114.0 436.1 110.7 420.3 114.0C404.5 117.3 385.0 127.3 372.3 134.0C359.6 140.7 352.1 147.3 344.4 154.0C336.7 160.7 331.1 167.3 326.1 174.0C321.1 180.7 317.2 189.0 314.6 194.0C312.0 199.0 311.4 202.3 310.7 204.0C316.7 300 322 400 327 466L496 466L496 330L466 322L466 197Z"/>')}
+    ${plain ? '' : `${part(0, '<path d="M467.0 114.0C459.2 114.0 436.1 110.7 420.3 114.0C404.5 117.3 385.0 127.3 372.3 134.0C359.6 140.7 352.1 147.3 344.4 154.0C336.7 160.7 331.1 167.3 326.1 174.0C321.1 180.7 317.2 189.0 314.6 194.0C312.0 199.0 311.4 202.3 310.7 204.0C316.7 300 322 400 327 466L496 466L496 330L466 322L466 197Z"/>')}
     ${part(1, '<path d="M532.0 114.0C538.2 114.0 555.0 110.7 569.4 114.0C583.8 117.3 605.4 127.3 618.4 134.0C631.4 140.7 639.2 147.3 647.2 154.0C655.2 160.7 661.5 167.3 666.7 174.0C672.0 180.7 675.9 189.0 678.7 194.0C681.5 199.0 682.6 202.3 683.4 204.0C677.4 300 677 400 668 466L503 466L503 330L533 322L533 197Z"/>')}
     ${part(2, '<rect x="468" y="197" width="63" height="134" rx="11"/>')}
     ${part(4, '<path d="M286.7 352.0C286.9 353.3 287.6 357.3 287.9 360.0C288.2 362.7 288.4 365.3 288.5 368.0C288.6 370.7 288.6 373.3 288.6 376.0C288.7 378.7 288.6 381.3 288.8 384.0C289.0 386.7 289.7 389.3 290.1 392.0C290.4 394.7 290.8 397.3 291.1 400.0C291.4 402.7 291.6 405.3 291.8 408.0C292.0 410.7 292.2 413.3 292.4 416.0C292.6 418.7 292.8 421.3 293.0 424.0C293.2 426.7 293.6 429.3 293.7 432.0C293.9 434.7 293.8 437.3 293.9 440.0C293.9 442.7 294.0 446.2 294.0 448.0C294.0 449.8 294.1 450.5 294.1 451.0Q295.1 463.0 307.6 463.0Q321.1 463.0 321.1 451.0C321.1 450.5 321.0 449.8 321.0 448.0C321.0 446.2 320.9 442.7 320.9 440.0C320.8 437.3 320.9 434.7 320.7 432.0C320.6 429.3 320.2 426.7 320.0 424.0C319.8 421.3 319.6 418.7 319.4 416.0C319.2 413.3 319.0 410.7 318.8 408.0C318.6 405.3 318.4 402.7 318.1 400.0C317.8 397.3 317.4 394.7 317.1 392.0C316.7 389.3 316.0 386.7 315.8 384.0C315.6 381.3 315.7 378.7 315.6 376.0C315.6 373.3 315.6 370.7 315.5 368.0C315.4 365.3 315.2 362.7 314.9 360.0C314.6 357.3 313.9 353.3 313.7 352.0Q313.7 340.0 300.2 340.0Q287.7 340.0 286.7 352.0Z"/>')}
     ${part(3, '<path d="M296.2 477.0C296.1 478.3 295.8 482.3 295.7 485.0C295.7 487.7 295.8 490.3 295.9 493.0C295.9 495.7 295.9 498.3 295.8 501.0C295.7 503.7 295.3 506.3 295.2 509.0C295.0 511.7 295.0 514.3 294.9 517.0C294.8 519.7 294.6 522.3 294.5 525.0C294.4 527.7 294.3 530.3 294.2 533.0C294.0 535.7 293.9 538.3 293.7 541.0C293.5 543.7 293.1 546.3 292.9 549.0C292.8 551.7 293.0 554.3 292.9 557.0C292.7 559.7 292.2 562.3 291.9 565.0C291.6 567.7 291.3 571.2 291.2 573.0C291.0 574.8 290.9 575.5 290.9 576.0Q291.9 588.0 303.9 588.0Q316.9 588.0 316.9 576.0C316.9 575.5 317.0 574.8 317.2 573.0C317.3 571.2 317.6 567.7 317.9 565.0C318.2 562.3 318.7 559.7 318.9 557.0C319.0 554.3 318.8 551.7 318.9 549.0C319.1 546.3 319.5 543.7 319.7 541.0C319.9 538.3 320.0 535.7 320.2 533.0C320.3 530.3 320.4 527.7 320.5 525.0C320.6 522.3 320.8 519.7 320.9 517.0C321.0 514.3 321.0 511.7 321.2 509.0C321.3 506.3 321.7 503.7 321.8 501.0C321.9 498.3 321.9 495.7 321.9 493.0C321.8 490.3 321.7 487.7 321.7 485.0C321.8 482.3 322.1 478.3 322.2 477.0Q322.2 465.0 309.2 465.0Q297.2 465.0 296.2 477.0Z"/>')}
     ${part(5, '<rect x="469" y="106" width="62" height="86" rx="14"/>')}
-    ${label(405, 300, 1)}${label(594, 300, 2)}${label(499.5, 362, 3)}${label(254, 526, 4)}${label(254, 402, 5)}${label(499.5, 124, 6)}
+    ${label(405, 300, 1)}${label(594, 300, 2)}${label(499.5, 362, 3)}${label(254, 526, 4)}${label(254, 402, 5)}${label(499.5, 124, 6)}`}
   </svg>`;
 }
 
