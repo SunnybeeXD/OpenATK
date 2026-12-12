@@ -235,18 +235,34 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
             <svg id="offStage" viewBox="0 0 200 300" width="200" height="300" role="img"
                  aria-label="Mouse top view with the original and virtual sensor points. Drag the virtual point to move it."
                  style="display:block;touch-action:none;user-select:none">
-              <rect x="40" y="20" width="120" height="260" rx="60" fill="var(--card)" stroke="var(--line2)" stroke-width="2"/>
-              <path d="M40 80 A60 60 0 0 1 100 20 V95 H40 Z" fill="none" stroke="var(--line2)" stroke-width="1"/>
-              <path d="M160 80 A60 60 0 0 0 100 20 V95 H160 Z" fill="none" stroke="var(--line2)" stroke-width="1"/>
-              <rect x="92" y="40" width="16" height="34" rx="6" fill="var(--line2)"/>
-              <line x1="100" y1="10" x2="100" y2="290" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
-              <line x1="10" y1="150" x2="190" y2="150" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
-              <line id="offLink" x1="100" y1="150" x2="100" y2="150" stroke="var(--ink)" stroke-width="1.5"/>
-              <circle cx="100" cy="150" r="4" fill="var(--bg,#0b0b0b)" stroke="var(--ink)" stroke-width="1.5"/>
+              <defs>
+                <linearGradient id="offShell" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#26272b"/><stop offset=".55" stop-color="#18191c"/><stop offset="1" stop-color="#111214"/></linearGradient>
+                <radialGradient id="offSheen" cx=".35" cy=".25" r=".7">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+                <clipPath id="offClip"><path d="M100 22C146 22 166 50 166 112V198C166 250 140 280 100 280S34 250 34 198V112C34 50 54 22 100 22Z"/></clipPath>
+              </defs>
+              <path d="M100 22C146 22 166 50 166 112V198C166 250 140 280 100 280S34 250 34 198V112C34 50 54 22 100 22Z"
+                    fill="url(#offShell)" stroke="#3a3b40" stroke-width="1.5"/>
+              <g clip-path="url(#offClip)">
+                <rect x="34" y="22" width="132" height="258" fill="url(#offSheen)"/>
+                <path d="M34 114Q100 124 166 114" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="2"/>
+                <path d="M34 115.5Q100 125.5 166 115.5" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="1"/>
+                <line x1="100" y1="22" x2="100" y2="119" stroke="#000" stroke-opacity=".55" stroke-width="2"/>
+              </g>
+              <rect x="88" y="42" width="24" height="46" rx="12" fill="#0c0d0f"/>
+              <rect x="93" y="48" width="14" height="34" rx="7" fill="#2b2d32"/>
+              <g stroke="#45474d" stroke-width="1">
+                <line x1="95" y1="55" x2="105" y2="55"/><line x1="95" y1="60" x2="105" y2="60"/><line x1="95" y1="65" x2="105" y2="65"/>
+                <line x1="95" y1="70" x2="105" y2="70"/><line x1="95" y1="75" x2="105" y2="75"/></g>
+              <line x1="100" y1="10" x2="100" y2="290" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1.5 4" opacity=".45"/>
+              <line x1="10" y1="150" x2="190" y2="150" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1.5 4" opacity=".45"/>
+              <line id="offLink" x1="100" y1="150" x2="100" y2="150" stroke="#e8e9ec" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="100" cy="150" r="4.5" fill="#111214" stroke="#cfd0d4" stroke-width="1.5"/>
               <g id="offPoint" style="cursor:grab">
-                <circle r="14" fill="transparent"/>
-                <circle r="10" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>
-                <circle r="4" fill="var(--ink)"/>
+                <circle r="16" fill="transparent"/>
+                <circle r="11" fill="#fff" fill-opacity=".06" stroke="#e8e9ec" stroke-width="1.5" stroke-dasharray="3.5 3"/>
+                <circle r="4" fill="#f4f5f7"/>
               </g>
               <text id="offLabel" x="100" y="150" font-size="11" fill="var(--dim)" font-family="var(--mono)"></text>
             </svg>
