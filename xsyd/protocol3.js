@@ -195,6 +195,18 @@
     return { down: !!(v >>> 31), delay: (v >>> 16) & 0x7FFF, code: v & 0xFFFF };
   });
 
+  async function colorMatrix(x, area) {
+    const info = (await x(req.lightAreas())).find(a => a.index === area);
+    if (!info) throw new Error(`Lighting area ${area} is not on this keyboard`);
+    const len = info.rows * info.cols;
+    const r = await x(get([4, 3, area, 0, 0, 0, 0, ...put16(len)], 7, same));
+    const list = Array.from({ length: Math.min(len, (r.length - 7) >> 2) }, (_, i) => {
+      const o = 7 + 4 * i;
+      return { r: r[o + 2], g: r[o + 1], b: r[o], custom: !!(r[o] | r[o + 1] | r[o + 2]) };
+    });
+    return { list };
+  }
+
   const req = {
     protocol: () => get([1, 1], 4, r => ({ main: r[0], sub: r[1], hardware: r[2], software: r[3] })),
     info: () => get([1, 2], 41, r => ({
@@ -469,17 +481,27 @@
     keyColorGet: (area, block) => {
       int(area, 0, 5, "Lighting area");
       int(block, 0, 0xFFFF / 15 | 0, "Block");
-      return get([4, 3, area, 0, 0, ...put16(block * 15), 15, 0], 7, r => Array.from({ length: Math.min(15, (r.length - 7) >> 2) }, (_, i) => {
-        const o = 7 + 4 * i;
-        return { r: r[o + 2], g: r[o + 1], b: r[o], custom: !!(r[o] | r[o + 1] | r[o + 2]) };
-      }));
+      return {
+        steps: async x => (await colorMatrix(x, area)).list.slice(block * 15, block * 15 + 15),
+      };
     },
     keyColorSet: (area, block, list) => {
       int(area, 0, 5, "Lighting area");
       int(block, 0, 0xFFFF / 15 | 0, "Block");
       if (!Array.isArray(list) || list.length < 1 || list.length > 15) throw new Error("A block holds 1 to 15 colours");
-      const data = list.flatMap(c => (c.custom ? bgr(c, "Key") : [0, 0, 0, 0]));
-      return { ...set([4, 4, area, 0, 0, ...put16(block * 15), list.length, 0, ...data], 0, () => list), send: true };
+      list.forEach(c => bgr(c, "Key"));
+      return {
+        write: true,
+        steps: async x => {
+          const { list: all } = await colorMatrix(x, area);
+          if (block * 15 + list.length > all.length) throw new Error(`Block ${block} is past the end of the ${all.length} key matrix`);
+          const next = all.slice();
+          list.forEach((c, i) => { next[block * 15 + i] = c; });
+          const data = next.flatMap(c => (c.custom ? bgr(c, "Key") : [0, 0, 0, 0]));
+          await x({ b: [4, 4, area, 0, 0, 0, 0, ...put16(next.length), ...data], need: 0, write: true, send: true, parse: () => list });
+          return list;
+        },
+      };
     },
     higherGet: (row, col) => {
       int(row, 0, ROWS - 1, "Row");

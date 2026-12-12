@@ -71,7 +71,11 @@ test("keycodes follow the vendor driver tables", () => {
   assert.equal(K.canAssign(4), true);
   assert.equal(K.canAssign(0x1306), true);
   assert.equal(K.canAssign(0x1006), false);
-  for (const bad of [0xF200, 0xF201, 0xF203, 0xF101, 0xF300, 0xF500, 0xC800, 3, 0x10000, -1, 1.5]) assert.equal(K.canAssign(bad), false, String(bad));
+  for (const code of [0xF200, 0xF201, 0xF203, 0xF101, 0xF300, 0xF500, 0xC800]) {
+    assert.equal(K.canAssign(code), false, String(code));
+    assert.equal(K.canAssign(code, true), true, String(code));
+  }
+  for (const bad of [3, 0x10000, -1, 1.5]) assert.equal(K.canAssign(bad, true), false, String(bad));
 });
 
 test("reads decode against the simulated keyboard", async () => {
