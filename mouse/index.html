@@ -214,16 +214,16 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
       <div class="item hidden" id="offItem">
         <div class="head">
           <div>
-            <div class="t">Sensor virtual offset</div>
+            <div class="t" id="offTitle">Sensor virtual offset</div>
             <div class="d">Moves the sensor&rsquo;s virtual centre away from its physical position, up to 100
               either way on each axis, so the cursor follows your grip and flick habit more closely.
-              Positive is right and up. Leave it off unless you want to tune that feel.</div>
+              <span id="offAxes">Positive is right and up.</span> Leave it off unless you want to tune that feel.</div>
           </div>
           <input type="checkbox" class="sw" id="offOn">
         </div>
         <div class="hidden" id="offBody" style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
           <div style="flex:1 1 360px;min-width:0">
-          <div class="slider"><span class="lbl">Left / right</span>
+          <div class="slider" id="offXRow"><span class="lbl">Left / right</span>
             <input type="range" id="offX" min="-100" max="100" step="1" value="0">
             <output id="offXOut">0</output></div>
           <div class="slider"><span class="lbl">Down / up</span>
@@ -455,6 +455,7 @@ const DEMO = (() => {
   const v = new URLSearchParams(location.search).get('demo');
   return v !== null && !['0', 'false', 'off', 'no'].includes(v.toLowerCase());
 })();
+const DEMO_V1 = new URLSearchParams(location.search).get('demo') === 'v1';
 const store = (() => {
   if (!DEMO){ try { return localStorage; } catch {} }
   const mem = new Map();
@@ -607,7 +608,7 @@ const BM_CMD = { SetReportRate:1, SetDpi:2, SetSilentHeight:3, GetBatteryLevel:7
   GetChargeRemainingTime:174, SetButtonKey:5, SetMacroKey:6, SetCurrentMouseConfig:10,
   SetDonglePairMode:130, ClearDonglePairInfo:131, GetDonglePairStatus:132,
   SetDongleLightEffect:133, GetDongleLightEffect:134,
-  GetMouseFeatureSupport:177, VirtualCenterV2:183,
+  GetMouseFeatureSupport:177, VirtualCenter:170, VirtualCenterV2:183,
   DynSensSetting:171, DynSensPreset:172 };
 
 /* BITMOUSE keeps these outside the config packet, in address space */
@@ -1028,8 +1029,18 @@ class BitmouseDriver {
     }
     await this.xfer(BM_CMD.DynSensSetting, {paramLen:27, cmdLen:25, payload});
   }
-  setSensorOffset(on, x, y){ return this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4,
-    payload:[1, on ? 1 : 0, offToBm(y), offToBm(x)]}); }
+  async readOffsetV1(){
+    const v = await this.xfer(BM_CMD.VirtualCenter, {paramLen:6, cmdLen:4, payload:[0]});
+    if (v.u8(2) > 201) throw new Error('bad offset');
+    this.offV1 = true; this.offBackend = v.u8(3) || 1;
+    return { on: v.u8(1) === 1, x: 0, y: offFromBm(v.u8(2)), v1: true };
+  }
+  setSensorOffset(on, x, y){
+    if (this.offV1) return this.xfer(BM_CMD.VirtualCenter, {paramLen:6, cmdLen:4,
+      payload:[1, on ? 1 : 0, offToBm(y), this.offBackend]});
+    return this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4,
+      payload:[1, on ? 1 : 0, offToBm(y), offToBm(x)]});
+  }
   setBhop(on, ms){ return this.xfer(BM_CMD.MouseBHOP, {paramLen:6, cmdLen:4,
     payload:[1, on ? 1 : 0, ms & 0xFF, (ms>>8) & 0xFF]}); }
   setToggle(key, on){
@@ -1051,7 +1062,7 @@ const CX_CMD = { GetBatteryLevel:4, SetEEPROM:7, GetEEPROM:8, RestoreFactory:9,
 
 const CX_ADDR = { reportRate:0x00, silentHeight:0x0A, dpi1:0x0C, dpi3:0x14,
   dpi5:0x1C, dpi7:0x24, funcBlock:0xA9, sensorEnable:0xB5, angle:0xBD,
-  paw3955Dpi:0x1B00, sensorOffset:0x1B50, dynSens:0x1B30, dynPoints:0x1B34, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
+  paw3955Dpi:0x1B00, sensorOffset:0x1B50, sensorCenter:0x1B48, dynSens:0x1B30, dynPoints:0x1B34, dpiColor:[0x2C, 0x34, 0x3C, 0x44], dpiRGB:0x4C,
   key0:0x60, shortcut0:0x100, macro0:0x300 };
 const CX_MACRO_MODE = { hold:254, thiskey:253, anykey:255 };
 
@@ -1519,7 +1530,19 @@ class CompxDriver {
       await this.write(CX_ADDR.dynPoints + 4*i, [lo, hi, sp, (85 - ((lo + hi + sp) & 0xFF)) & 0xFF]);
     }
   }
+  async readOffsetV1(){
+    if (CX_OFFSET_PIDS.has(this.device.productId)) throw new Error('v2 mouse');
+    const v = await this.read(CX_ADDR.sensorCenter, 4);
+    const on = v.u8(0), p = v.u8(2);
+    if (((on + v.u8(1)) & 0xFF) !== 85 || ((p + v.u8(3)) & 0xFF) !== 85 || p > 200) throw new Error('bad offset');
+    this.offV1 = true;
+    return { on: on === 1, x: 0, y: p <= 100 ? p : -(p - 100), v1: true };
+  }
   setSensorOffset(on, x, y){
+    if (this.offV1){
+      y = offClamp(y);
+      return this.write(CX_ADDR.sensorCenter, [...CompxDriver.pair(on ? 1 : 0), ...CompxDriver.pair(y >= 0 ? y : 100 - y)]);
+    }
     x = offClamp(x); y = -offClamp(y);
     return this.write(CX_ADDR.sensorOffset,
       [...CompxDriver.pair(on ? 1 : 0), x & 0xFF, y & 0xFF, (85 - (x + y)) & 0xFF]);
@@ -1750,7 +1773,7 @@ function showOff(){
   const move = e => {
     const r = svg.getBoundingClientRect();
     const vx = (e.clientX - r.left) * 200 / r.width, vy = (e.clientY - r.top) * 300 / r.height;
-    sensorOff.x = offClamp((vx - 100) / OFF_SX);
+    sensorOff.x = sensorOff.v1 ? 0 : offClamp((vx - 100) / OFF_SX);
     sensorOff.y = offClamp((150 - vy) / OFF_SY);
     $('#offX').value = sensorOff.x; $('#offY').value = sensorOff.y;
     showOff();
@@ -1773,7 +1796,7 @@ async function writeOff(){
   try { await drv.setSensorOffset(sensorOff.on, sensorOff.x, sensorOff.y); return true; }
   catch { toast('Could not save — try again', 1); return false; }
 }
-const offText = () => `Sensor offset ${sensorOff.x}, ${sensorOff.y}`;
+const offText = () => sensorOff.v1 ? `Sensor offset ${sensorOff.y}` : `Sensor offset ${sensorOff.x}, ${sensorOff.y}`;
 $('#offOn').onchange = async e => {
   sensorOff.on = e.target.checked;
   showOff();
@@ -2816,7 +2839,8 @@ function makeDemoMouse(){
       case 136: put([2, 1, 7]); break;
       case 74: put([0, 1, 24, 0, 0, 0]); break;
       case 34: put([0, 1, 200, 0]); break;
-      case 177: put([4]); break;
+      case 177: put([DEMO_V1 ? 0 : 4]); break;
+      case 170: if (p[0] === 1) st.off1 = [p[1], p[2], p[3]]; put([p[0], ...(st.off1 || [0, 0, 1])]); break;
       case 172: if (p[0] === 1) st.dynPreset = p[1]; put([p[0], st.dynPreset ?? 0]); break;
       case 171: if (p[0] === 1) st.dynSet = p.slice(1, 25); put([p[0], ...(st.dynSet || [0, 5, 20, 0])]); break;
       case 183: if (p[0] === 1) st.off = [p[1], p[2], p[3]]; put([p[0], ...(st.off || [0, 0, 0])]); break;
@@ -3011,7 +3035,7 @@ function planShare(cfg){
     add(next.on ? `Dynamic DPI ${DYN_MODES[mode][1]}` : 'Dynamic DPI off', async () => { await drv.setDyn(next); dyn = next; showDyn(); });
   }
   if (c.sensorOffset && typeof c.sensorOffset === 'object' && lastS?.sensorOffset){
-    const on = !!c.sensorOffset.on, x = offClamp(c.sensorOffset.x), y = offClamp(c.sensorOffset.y);
+    const on = !!c.sensorOffset.on, x = sensorOff.v1 ? 0 : offClamp(c.sensorOffset.x), y = offClamp(c.sensorOffset.y);
     add(on ? `Sensor offset ${x}, ${y}` : 'Sensor offset off', () => drv.setSensorOffset(on, x, y));
   }
   const names = { motionSync:'Movement smoothing', lineCorr:'Straight line correction', ripple:'Ripple correction', farDist:'Long range mode' };
@@ -3178,6 +3202,8 @@ async function readAll(){
 
   if (drv.readDyn && (DEMO || drv.dynSupported(s)))
     try { s.dyn = await drv.readDyn(); } catch{}
+  if (!s.sensorOffset && drv.readOffsetV1 && (DEMO || drv.dynSupported(s)))
+    try { s.sensorOffset = await drv.readOffsetV1(); } catch{}
 
   const fam = drv.constructor.family;
   const cidKey = s.cidMid && `${fam}:${s.cidMid}`;
@@ -3231,7 +3257,10 @@ async function readAll(){
   $('#coolTab').classList.toggle('hidden', !cool);
   if (!cool && $('#coolTab').getAttribute('aria-pressed') === 'true') showTab('basics');
   if (s.sensorOffset){
-    sensorOff = { on: !!s.sensorOffset.on, x: offClamp(s.sensorOffset.x), y: offClamp(s.sensorOffset.y) };
+    sensorOff = { on: !!s.sensorOffset.on, x: offClamp(s.sensorOffset.x), y: offClamp(s.sensorOffset.y), v1: !!s.sensorOffset.v1 };
+    $('#offXRow').classList.toggle('hidden', sensorOff.v1);
+    $('#offAxes').textContent = sensorOff.v1 ? 'This mouse only moves it up or down; positive is up.' : 'Positive is right and up.';
+    $('#offTitle').textContent = sensorOff.v1 ? 'Sensor virtual offset (up / down only)' : 'Sensor virtual offset';
     $('#offX').value = sensorOff.x; $('#offY').value = sensorOff.y;
     $('#offOn').checked = sensorOff.on;
     showOff();
