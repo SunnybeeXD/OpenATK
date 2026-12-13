@@ -68,6 +68,9 @@ html.starting .startup{display:block}
 .cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:1100px){.cols.two{grid-template-columns:1fr}}
 .logbar{display:flex;gap:9px;margin-top:12px}
+.evrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.evrow .num{width:96px}
+progress{width:100%;max-width:320px;accent-color:var(--acc)}
 @media(max-width:820px){.row2 input[type=text]{width:100%}}
 </style>
 </head>
@@ -125,6 +128,7 @@ html.starting .startup{display:block}
       <button role="tab" data-tab="mag" aria-pressed="false" aria-selected="false" id="magTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M5 17h14M7 21h10"/></svg>Magnetic</button>
       <button role="tab" data-tab="axis" aria-pressed="false" aria-selected="false" id="axisTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16"/><path d="m4 8 3-3 3 3M14 16l3 3 3-3"/></svg>Switches</button>
       <button role="tab" data-tab="adv" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8Z"/></svg>Advanced</button>
+      <button role="tab" data-tab="macros" aria-pressed="false" aria-selected="false" id="macrosTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m10.5 8.8 4 3.2-4 3.2Z"/></svg>Macros</button>
       <button role="tab" data-tab="light" aria-pressed="false" aria-selected="false" id="lightTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Lighting</button>
       <button role="tab" data-tab="device" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
     </nav>
@@ -185,7 +189,7 @@ html.starting .startup{display:block}
       <div class="phead"><div><h2>Keys</h2><p>Pick a key on the board, then choose what it should send.</p></div></div>
       <div class="seg" id="layerSeg" aria-label="Layer"></div>
       <div class="kmap" id="keyMap"></div>
-      <div class="note" id="keyNote">Codes are shown as the keyboard reports them. Lighting, macro, reset and layer codes cannot be assigned from this page.</div>
+      <div class="note" id="keyNote">Codes are shown as the keyboard reports them. Layer, control, lighting, wireless, macro and gamepad codes can be assigned too. Control codes such as factory reset act when the key is pressed, so assign them with care.</div>
       <div class="item" id="keyEditor">
         <h3 id="keyTitle">No key selected</h3>
         <div class="cur" id="keyCur"></div>
@@ -202,7 +206,7 @@ html.starting .startup{display:block}
         <div class="row2 hidden" id="hexRow">
           <input type="text" id="hexIn" maxlength="6" placeholder="0x0004" aria-label="Key code in hex">
           <button class="btn ghost" id="hexUse" type="button">Use code</button>
-          <span class="note" style="margin:0">Raw 16 bit code. Only normal keys, combos, media and mouse buttons are accepted.</span>
+          <span class="note" style="margin:0">Raw 16 bit code. Normal keys, combos, media, mouse, layer, control, lighting, wireless, macro and gamepad codes are accepted.</span>
         </div>
         <div class="cur" id="keyNew"></div>
         <div class="row2">
@@ -228,6 +232,20 @@ html.starting .startup{display:block}
         <div class="row2">
           <button class="btn" id="perfApply" type="button" data-write>Apply to selected keys</button>
         </div>
+      </div>
+      <div class="item" id="calItem">
+        <h3>Calibration</h3>
+        <p id="calText"></p>
+        <div class="row2">
+          <button class="btn" id="calStart" type="button" data-write>Start calibration</button>
+          <button class="btn ghost" id="calStop" type="button" data-write>Stop calibration</button>
+        </div>
+      </div>
+      <div class="item" id="liveItem">
+        <h3>Live key depth</h3>
+        <p>Shows how far each key is pressed, without calibrating. Polling stops when you leave this tab.</p>
+        <label class="inline"><input type="checkbox" class="sw" id="liveOn"> Show live depth</label>
+        <div class="kmap hidden" id="liveMap"></div>
       </div>
     </section>
 
@@ -293,6 +311,32 @@ html.starting .startup{display:block}
       </div>
     </section>
 
+    <section class="panel hidden" id="macros" role="tabpanel">
+      <div class="phead"><div><h2>Macros</h2><p>Record or build a key sequence, save it to a slot, then assign it to a key on the Keys tab.</p></div></div>
+      <div class="seg" id="macSeg" aria-label="Macro slot"></div>
+      <div class="note" id="macNote">Pick a slot to read it from the keyboard. The event capacity is shared by all macros.</div>
+      <div class="item hidden" id="macEditor">
+        <h3 id="macTitle"></h3>
+        <div class="cur" id="macCount"></div>
+        <div class="row2">
+          <label class="inline">Mode <select class="sel" id="macMode" data-write></select></label>
+          <label class="inline" id="macRepRow">Repeat <input type="number" class="num" id="macRep" min="1" max="9999" step="1" data-write></label>
+        </div>
+        <ul class="list" id="macList"></ul>
+        <div class="row2">
+          <span id="macAddKey"></span>
+          <button class="btn ghost" id="macAddDown" type="button" data-write>Add key down</button>
+          <button class="btn ghost" id="macAddUp" type="button" data-write>Add key up</button>
+          <button class="btn ghost" id="macAddTap" type="button" data-write>Add key press</button>
+        </div>
+        <div class="row2">
+          <button class="btn ghost" id="macRec" type="button" data-write>Record</button>
+          <button class="btn ghost" id="macClear" type="button" data-write>Clear events</button>
+          <button class="btn" id="macSave" type="button" data-write>Save macro</button>
+        </div>
+      </div>
+    </section>
+
     <section class="panel hidden" id="light" role="tabpanel">
       <div class="phead"><div><h2>Lighting</h2><p>Backlight effect, brightness, colours and sleep.</p></div></div>
       <div class="seg hidden" id="areaSeg" aria-label="Lighting area"></div>
@@ -320,7 +364,7 @@ html.starting .startup{display:block}
             <button class="btn ghost" id="slotSave" type="button" data-write>Save colour</button>
           </div>
           <div class="t" style="margin-top:22px">Colour balance</div>
-          <div class="d">Scales red, green and blue to correct for the LEDs. 255 is full.</div>
+          <div class="d" id="fixText">Scales red, green and blue to correct for the LEDs. 255 is full.</div>
           <div class="slider"><span class="lbl">Red</span><input type="range" id="fixR" min="0" max="255" step="1" data-write><output id="fixROut">0</output></div>
           <div class="slider"><span class="lbl">Green</span><input type="range" id="fixG" min="0" max="255" step="1" data-write><output id="fixGOut">0</output></div>
           <div class="slider"><span class="lbl">Blue</span><input type="range" id="fixB" min="0" max="255" step="1" data-write><output id="fixBOut">0</output></div>
@@ -331,6 +375,45 @@ html.starting .startup{display:block}
         <div class="d">Turns the lighting off after the keyboard has been idle for this long.</div>
         <div class="seg" id="lightSleepSeg" aria-label="Lighting sleep"></div>
         <div class="note hidden" id="lightSleepNote"></div>
+      </div>
+      <div class="item hidden" id="paintItem">
+        <h3>Per key colours</h3>
+        <p>Pick a colour and click keys to paint them. Shift or Ctrl click clears a key. Nothing is sent until you save.</p>
+        <div class="row2">
+          <label class="inline">Colour <input type="color" id="paintColor" value="#ff0000"></label>
+          <button class="btn ghost" id="paintRead" type="button">Read from keyboard</button>
+          <button class="btn ghost" id="paintClear" type="button" data-write>Clear all</button>
+          <button class="btn" id="paintSave" type="button" data-write>Save colours</button>
+          <span class="count" id="paintCount"></span>
+        </div>
+        <div class="kmap" id="paintMap"></div>
+      </div>
+      <div class="item hidden" id="capsItem">
+        <h3>Caps lock colour</h3>
+        <p>Colour of the caps lock indicator. The keyboard cannot report it back.</p>
+        <div class="row2">
+          <label class="inline">Colour <input type="color" id="capsColor" value="#ffffff" data-write></label>
+          <button class="btn" id="capsSave" type="button" data-write>Set caps lock colour</button>
+        </div>
+      </div>
+      <div class="item hidden" id="dcItem">
+        <h3>Double colour</h3>
+        <p>This keyboard supports a second colour layer with its own effect and palette.</p>
+        <label class="inline"><input type="checkbox" class="sw" id="dcOn" data-write> Enabled</label>
+        <div class="fields">
+          <label>Open (0 to 3)<input type="number" class="num" id="dcOpen" min="0" max="3" step="1" data-write></label>
+          <label>Effect<input type="number" class="num" id="dcMode" min="0" max="255" step="1" data-write></label>
+          <label>Speed<input type="number" class="num" id="dcSpeed" min="0" max="100" step="1" data-write></label>
+          <label class="inline"><input type="checkbox" class="sw" id="dcBack" data-write> Reverse direction</label>
+        </div>
+        <div class="row2"><button class="btn" id="dcSaveBase" type="button" data-write>Save base settings</button></div>
+        <div class="swatches" id="dcSwatches"></div>
+        <div class="row2">
+          <label class="inline">Colour <input type="color" id="dcColor" data-write></label>
+          <label class="inline">Alpha <input type="number" class="num" id="dcAlpha" min="0" max="255" step="1" data-write></label>
+          <button class="btn" id="dcSavePal" type="button" data-write>Save palette colour</button>
+        </div>
+        <div class="note hidden" id="dcNote"></div>
       </div>
     </section>
 
@@ -349,9 +432,61 @@ html.starting .startup{display:block}
       </div>
       <div class="item"><table class="kv" id="kv"></table>
         <div class="gridbar"><button class="btn ghost" id="refreshDetails" type="button">Refresh</button><button class="btn ghost hidden" id="disconnect" type="button">Disconnect</button></div></div>
+      <div class="item hidden" id="padItem">
+        <h3>Gamepad</h3>
+        <p>Lets the keyboard act as a game controller.</p>
+        <div class="seg" id="padSeg" aria-label="Gamepad mode"></div>
+        <div class="row2"><label class="inline"><input type="checkbox" class="sw" id="padCompat" data-write> Compatibility mode</label></div>
+        <div class="note hidden" id="padNote"></div>
+      </div>
+      <div class="item row hidden" id="hapItem">
+        <div><div class="t">Haptics</div>
+          <div class="d">Local vibration feedback on the keyboard.</div>
+          <div class="note hidden" id="hapNote"></div></div>
+        <input type="checkbox" class="sw" id="hapOn" data-write aria-label="Haptics">
+      </div>
+      <div class="item hidden" id="screenItem">
+        <h3>Screen</h3>
+        <p id="scrText"></p>
+        <div class="row2">
+          <label class="inline">Slot <select class="sel" id="scrSlot" data-write></select></label>
+          <button class="btn ghost" id="scrPick" type="button" data-write>Choose GIF</button>
+          <span class="note" style="margin:0" id="scrFileName"></span>
+          <button class="btn" id="scrGo" type="button" data-write>Upload to screen</button>
+          <input type="file" id="scrFile" accept="image/gif,image/*" class="hidden">
+        </div>
+        <progress class="hidden" id="scrProg" max="100" value="0"></progress>
+        <div class="note hidden" id="scrNote"></div>
+      </div>
+      <div class="item hidden" id="voiceItem">
+        <h3>Voice</h3>
+        <p id="vcText"></p>
+        <div class="row2">
+          <label class="inline">Voice number <input type="number" class="num" id="vcNum" min="0" max="254" step="1" value="0" data-write></label>
+          <button class="btn ghost" id="vcPick" type="button" data-write>Choose WAV</button>
+          <span class="note" style="margin:0" id="vcFileName"></span>
+          <button class="btn" id="vcGo" type="button" data-write>Upload voice</button>
+          <input type="file" id="vcFile" accept=".wav,audio/wav,audio/x-wav" class="hidden">
+        </div>
+        <progress class="hidden" id="vcProg" max="100" value="0"></progress>
+        <div class="row2">
+          <label class="inline">Key <span id="vcKeyBox"></span></label>
+          <label class="inline">Volume <input type="number" class="num" id="vcVol" min="0" max="100" step="1" value="80" data-write></label>
+          <button class="btn ghost" id="vcMap" type="button" data-write>Map key to voice</button>
+        </div>
+        <div class="note hidden" id="vcNote"></div>
+      </div>
+      <div class="item" id="resetItem">
+        <h3>Factory reset</h3>
+        <p id="resetText">Restores stored values to factory defaults. This cannot be undone.</p>
+        <div class="row2">
+          <select class="sel" id="resetScope" aria-label="Reset scope" data-write></select>
+          <button class="btn" id="resetGo" type="button" data-write>Reset</button>
+        </div>
+      </div>
       <div class="item">
-        <h3>Not supported yet</h3>
-        <p>The keyboard may have these, but the protocol for them is not decoded, so this page never writes them.</p>
+        <h3>Not supported</h3>
+        <p>These are left out or not wired on this page, so it never touches them.</p>
         <ul class="list" id="missing"></ul>
       </div>
       <div class="item">
@@ -376,6 +511,7 @@ html.starting .startup{display:block}
 <div id="toast"></div>
 
 <script src="protocol.js"></script>
+<script src="protocol3.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -392,7 +528,9 @@ const DEMO_RAW = QS.get("demo");
 const DEMO = DEMO_RAW !== null && !["0", "false", "off", "no"].includes(DEMO_RAW.toLowerCase());
 if (DEMO) $("#demoLink").classList.add("hidden");
 
-const U = XSYD, R = U.req, K = U.keys;
+const U = XSYD, K = U.keys;
+let R = U.req;
+const has = n => typeof R[n] === "function";
 const IS_MOBILE = navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const AXIS_ROWS = 12;
 const hex = a => Array.from(a).map(b => b.toString(16).padStart(2, "0")).join(" ");
@@ -612,7 +750,7 @@ async function loadAll() {
     for (let i = 0; i < n; i++) S.names.push(await d.run(R.configName(i)));
   });
   S.power = null;
-  if (S.feat.connections.g24 || S.feat.connections.ble) await sec("Battery", async () => { S.power = await d.run(R.power()); });
+  if (has("power") && (S.feat.connections.g24 || S.feat.connections.ble)) await sec("Battery", async () => { S.power = await d.run(R.power()); });
   S.axis = null;
   if (S.feat.switches.magnetic) await sec("Switches", async () => {
     const list = await d.run(R.axisList());
@@ -625,13 +763,30 @@ async function loadAll() {
   S.rtMin = null;
   if (S.feat.switches.magnetic) await sec("Trigger precision", async () => { S.rtMin = await d.run(R.rtPrecision()); });
   S.shake = null;
-  await sec("Anti-accidental touch", async () => { S.shake = await d.run(R.shakeGet()); });
+  if (has("shakeGet")) await sec("Anti-accidental touch", async () => { S.shake = await d.run(R.shakeGet()); });
   S.sleep = null;
-  if (S.feat.connections.g24 || S.feat.connections.ble) await sec("Sleep", async () => { S.sleep = await d.run(R.sleepGet()); });
+  if (has("sleepGet") && (S.feat.connections.g24 || S.feat.connections.ble)) await sec("Sleep", async () => { S.sleep = await d.run(R.sleepGet()); });
   S.hk = new Map();
   S.hkSel = null;
   S.hkDraft = null;
   S.light = null;
+  S.paint = { blocks: new Map(), touched: new Set(), color: "#ff0000" };
+  S.dc = null;
+  macroStop();
+  S.mac = { info: null, sel: null, draft: null, add: 4, rec: null, heads: new Map() };
+  const x = S.feat.extended;
+  S.pad = null;
+  if (has("handleGet") && x.gamepad) await sec("Gamepad", async () => { S.pad = await d.run(R.handleGet()); });
+  S.haptic = null;
+  if (has("hapticGet") && x.haptic) await sec("Haptics", async () => { S.haptic = await d.run(R.hapticGet()); });
+  S.screen = null;
+  if (has("displayInfo") && (x.smallScreen || x.fullScreen || x.dotMatrix)) await sec("Screen", async () => { S.screen = await d.run(R.displayInfo()); });
+  S.voice = null;
+  if (has("voiceParams") && (x.voicePlayback || x.voiceRecognition)) await sec("Voice", async () => { S.voice = await d.run(R.voiceParams()); });
+  if (S.feat.basic.rgb && has("dcInfo")) await sec("Double colour", async () => {
+    if (!(await d.run(R.dcInfo()))) return;
+    S.dc = { on: await d.run(R.dcEnabledGet()), base: await d.run(R.dcGet(0, "base")), pal: await d.run(R.dcGet(0, "palette")), slot: 0 };
+  });
   if (S.feat.basic.rgb) await sec("Lighting", async () => {
     const areas = await d.run(R.lightAreas());
     if (!areas.length) return;
@@ -692,6 +847,8 @@ function drawMap(box, o) {
     b.title = lab.title;
     if (lab.dim) b.classList.add("dim");
     b.setAttribute("aria-pressed", String(o.on(k)));
+    b.dataset.rc = `${k.r},${k.c}`;
+    if (o.style) o.style(k, b);
     b.onclick = ev => { if (!busy) o.pick(k, ev); };
     return b;
   }));
@@ -745,7 +902,7 @@ function renderBasics() {
   if (keep && Number(keep) < S.names.length) sel.value = keep;
   $("#renameRow").classList.toggle("hidden", !S.names.length);
   const p = S.power;
-  $("#powerItem").classList.toggle("hidden", !(S.feat.connections.g24 || S.feat.connections.ble));
+  $("#powerItem").classList.toggle("hidden", !(has("power") && (S.feat.connections.g24 || S.feat.connections.ble)));
   $("#powerText").textContent = S.fail["Battery"] ? `Could not read this: ${S.fail["Battery"]}` : p
     ? `${U.CONNECTIONS[p.mode]}, ${p.battery == null ? "battery level not reported" : p.battery + "%"}${p.charging ? ", charging" : ""}.`
     : "Not read.";
@@ -776,20 +933,21 @@ function renderKeys() {
     pick: k => {
       S.selK = { r: k.r, c: k.c };
       S.pending = null;
-      op("Read default", async () => { await ensureDefault(); });
+      if (has("defaultRow")) op("Read default", async () => { await ensureDefault(); });
+      else render();
     },
   });
   const sel = S.selK;
   $("#keyTitle").textContent = sel ? `Row ${sel.r}, column ${sel.c}, layer ${S.layer}` : "No key selected";
   const code = curCode();
   $("#keyCur").replaceChildren(...(sel && code != null ? [document.createTextNode("Current: "), Object.assign(el("b"), { textContent: `${K.describe(code)} ${K.hex4(code)}` }), document.createTextNode(defaultText())] : []));
-  const groups = [...Object.keys(K.groups), "Combo", "Hex"];
+  const groups = [...Object.keys(K.fullGroups), "Combo", "Hex"];
   seg($("#groupSeg"), groups.map(g => [g, g]), S.group, g => { S.group = g; renderKeys(); });
   const pk = $("#picker");
   pk.classList.toggle("hidden", S.group === "Combo" || S.group === "Hex");
   $("#comboRow").classList.toggle("hidden", S.group !== "Combo");
   $("#hexRow").classList.toggle("hidden", S.group !== "Hex");
-  pk.replaceChildren(...(K.groups[S.group] || []).map(c => {
+  pk.replaceChildren(...(K.fullGroups[S.group] || []).map(c => {
     const b = el("button", "kc", SHORT(K.describe(c)));
     b.type = "button";
     b.title = K.hex4(c);
@@ -802,7 +960,8 @@ function renderKeys() {
   applyGate();
   if (!sel || S.pending == null) $("#keyApply").disabled = true;
   const dc = defaultCode();
-  if (!sel || dc == null || !K.canAssign(dc)) $("#keyDefault").disabled = true;
+  $("#keyDefault").classList.toggle("hidden", !has("defaultRow"));
+  if (!sel || dc == null || !K.canAssign(dc, true)) $("#keyDefault").disabled = true;
 }
 
 function defaultCode() {
@@ -1018,6 +1177,7 @@ function renderDevice() {
     ["Name", displayName()],
     ["USB ID", DEMO ? "simulated" : `${S.dev.vendorId.toString(16).padStart(4, "0")}:${S.dev.productId.toString(16).padStart(4, "0")}`],
     ["Interface", col ? `usage page ${K.hex4(col.usagePage)}, usage ${col.usage}` : "-"],
+    ["Protocol", S.v3 ? "v3" : "v2"],
     ["Device type", `${i.type} / ${i.subtype}`],
     ["Board ID", "0x" + i.boardId.toString(16).toUpperCase().padStart(8, "0")],
     ["Firmware", i.app],
@@ -1034,15 +1194,15 @@ function renderDevice() {
     return tr;
   }));
   const m = [];
-  if (S.feat.basic.rgb) m.push(["Lighting", "The keyboard has RGB. The lighting commands are not decoded."]);
-  if (S.feat.basic.knob) m.push(["Knob", "Knob assignment is not decoded."]);
   const x = S.feat.extended;
-  if (x.smallScreen || x.fullScreen || x.dotMatrix) m.push(["Screen", "Screen content is not decoded."]);
-  if (x.haptic) m.push(["Haptics", "Haptic feedback is not decoded."]);
-  if (x.voicePlayback || x.voiceRecognition) m.push(["Voice", "Voice features are not decoded."]);
-  if (x.gamepad) m.push(["Gamepad mode", "Gamepad settings are not decoded."]);
+  if (S.feat.basic.knob) m.push(["Knob", "Knob assignment is not decoded."]);
   if (S.feat.switches.magnetic3D) m.push(["3D magnetic switches", "These use a separate command set that is not decoded."]);
-  m.push(["Macros and advanced keys", "Macros, dual stage keys and SOCD are not decoded."]);
+  if (x.dotMatrix) m.push(["Dot matrix screen", "Its image format is not decoded."]);
+  if (x.voiceRecognition) m.push(["Voice recognition", "Only voice playback and key mapping are wired."]);
+  [["smallScreen", "Screen", "displayInfo"], ["fullScreen", "Screen", "displayInfo"], ["haptic", "Haptics", "hapticGet"], ["voicePlayback", "Voice", "voiceParams"], ["gamepad", "Gamepad mode", "handleGet"]].forEach(([bit, name, fn]) => {
+    if (x[bit] && !has(fn)) m.push([name, "The keyboard has it, but protocol v3 has no command for it here."]);
+  });
+  m.push(["Config import and export", "Not implemented."]);
   m.push(["Firmware update", "Left out on purpose. A bad flash can brick the board."]);
   $("#missing").replaceChildren(...m.map(([a, b]) => { const li = el("li"); li.append(el("b", null, a), document.createTextNode(": " + b)); return li; }));
 }
@@ -1066,6 +1226,7 @@ function lightOpenValue(L, a, up, down, on) {
 function lightWrite(label, patch) {
   op(label, async () => {
     const L = S.light, a = L.areas[L.cur].index, b = { ...L.base[a], ...patch };
+    if ("backward" in patch) delete b.direction;
     await S.drv.run(R.lightSet(a, b));
     L.base[a] = await S.drv.run(R.lightGet(a));
   }, true);
@@ -1126,6 +1287,12 @@ function renderLight() {
     if (v !== L.sleep) op("Lighting sleep", async () => { L.sleep = await S.drv.run(R.lightSleepSet(v)); }, true);
   }, true);
   failNote($("#lightNote"), "Lighting");
+  const fm = S.v3 ? 100 : 255;
+  ["R", "G", "B"].forEach(k => { $("#fix" + k).max = String(fm); });
+  $("#fixText").textContent = `Scales red, green and blue to correct for the LEDs. ${fm} is full.`;
+  renderPaint();
+  renderCaps();
+  renderDc();
 }
 
 $("#lightOn").onchange = e => { const L = S.light; lightWrite("Lighting switch", { open: lightOpenValue(L, L.areas[L.cur].index, false, false, e.target.checked) }); };
@@ -1183,6 +1350,19 @@ async function hkRead(r, c) {
   return h;
 }
 
+const higherName = m => (S.v3 ? XSYD3.HIGHER : U.HIGHER)[m] || (!S.v3 && U.HIGHER_EXTRA && U.HIGHER_EXTRA[m]) || `Mode ${m}`;
+const higherModes = () => S.v3 ? XSYD3.HIGHER.map((n, i) => [i, n]) : [...U.HIGHER.map((n, i) => [i, n]), ...Object.entries(U.HIGHER_EXTRA || {}).map(([m, n]) => [Number(m), n])];
+const hkOthers = d => d.mode === 6 || d.mode === 7 ? [{ r: d.row2, c: d.col2 }]
+  : d.mode === 10 ? [{ r: d.row2, c: d.col2 }, { r: d.row3, c: d.col3 }]
+  : d.mode === 15 ? d.members.slice(1).map(m => ({ r: m.row, c: m.col }))
+  : [];
+
+function hkCells(r, c, n, skip = []) {
+  const cells = mapCells().filter(k => k.kind === "key" && !(k.r === r && k.c === c) && !skip.some(m => m.row === k.r && m.col === k.c));
+  const used = cells.filter(k => S.codes[0]?.[k.r]?.[k.c] > 1);
+  return (used.length >= n ? used : cells).slice(0, n).map(k => ({ row: k.r, col: k.c, kc: S.codes[0]?.[k.r]?.[k.c] || 4 }));
+}
+
 function hkBlank(mode, r, c) {
   const cur = S.codes[0]?.[r]?.[c] || 4;
   const other = mapCells().find(k => k.kind === "key" && !(k.r === r && k.c === c) && S.codes[0]?.[k.r]?.[k.c] > 1) || { r, c };
@@ -1197,6 +1377,13 @@ function hkBlank(mode, r, c) {
   else if (mode === 7) Object.assign(o, { row2: other.r, col2: other.c, kcs: [cur, oc], delay: 0 });
   else if (mode === 8) Object.assign(o, { len: 2, delay: 10, steps: Array.from({ length: 10 }, () => ({ row2: r, col2: c, kc: cur })) });
   else if (mode === 9) Object.assign(o, { row2: r, col2: c, kc: cur, delay: 50 });
+  else if (mode === 10) {
+    const [a, b] = hkCells(r, c, 2);
+    Object.assign(o, { row2: a.row, col2: a.col, row3: b.row, col3: b.col, kcs: [cur, a.kc, b.kc], delay: 0, socd: 1 });
+  } else if (mode === 15) {
+    const [a] = hkCells(r, c, 1);
+    Object.assign(o, { socd: 0, members: [{ row: r, col: c, kc: cur >= 4 && cur <= 255 ? cur : 4 }, { row: a.row, col: a.col, kc: a.kc >= 4 && a.kc <= 255 ? a.kc : 5 }] });
+  }
   return o;
 }
 
@@ -1297,6 +1484,30 @@ function renderAdvFields(h, r, c) {
       parts.push(sg);
       parts.push(el("p", "note", "Applies to this key and the other key as a pair, so both are written."));
     } else parts.push(el("p", "note", "Written to both keys as a pair."));
+  } else if (h.mode === 10) {
+    const pick = (ra, ca, ki) => posPicker(h[ra], h[ca], (a, b) => { h[ra] = a; h[ca] = b; h.kcs[ki] = S.codes[0]?.[a]?.[b] || h.kcs[ki]; rerender(); });
+    parts.push(fieldRow(labelled("Second key", pick("row2", "col2", 1)), labelled("Third key", pick("row3", "col3", 2))));
+    parts.push(fieldRow(labelled(`${keyName(r, c)} sends`, keyPicker(h.kcs[0], v => { h.kcs[0] = v; })), labelled(`${keyName(h.row2, h.col2)} sends`, keyPicker(h.kcs[1], v => { h.kcs[1] = v; })), labelled(`${keyName(h.row3, h.col3)} sends`, keyPicker(h.kcs[2], v => { h.kcs[2] = v; })), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
+    const sg = el("div", "seg");
+    seg(sg, U.SOCD.map((n, i) => [i, n]), h.socd, v => { h.socd = v; rerender(); }, true);
+    parts.push(sg);
+    parts.push(el("p", "note", "Applies to the three keys as a set, so all three are written."));
+  } else if (h.mode === 15) {
+    parts.push(fieldRow(numField("Keys in the group (2 to 4)", h.members.length, 2, 4, v => {
+      if (Number.isInteger(v) && v >= 2 && v <= 4) {
+        if (v < h.members.length) h.members.length = v;
+        else if (v > h.members.length) h.members.push(...hkCells(r, c, v - h.members.length, h.members).slice(0, v - h.members.length).map(m => ({ ...m, kc: m.kc >= 4 && m.kc <= 255 ? m.kc : 4 })));
+      }
+      rerender();
+    })));
+    h.members.forEach((m, i) => {
+      parts.push(el("p", "sub", `Key ${i + 1}`));
+      parts.push(fieldRow(labelled("Key position", i === 0 ? el("span", "cur", `${keyName(r, c)}, the selected key`) : posPicker(m.row, m.col, (a, b) => { m.row = a; m.col = b; m.kc = S.codes[0]?.[a]?.[b] >= 4 && S.codes[0][a][b] <= 255 ? S.codes[0][a][b] : m.kc; rerender(); })), labelled("Sends", keyPicker(m.kc, v => { m.kc = v; }))));
+    });
+    const sg = el("div", "seg");
+    seg(sg, U.SOCD.map((n, i) => [i, n]), h.socd, v => { h.socd = v; rerender(); }, true);
+    parts.push(sg);
+    parts.push(el("p", "note", "Written to every key in the group."));
   } else if (h.mode === 8) {
     parts.push(fieldRow(numField("Steps used (0 to 10)", h.len, 0, 10, v => { h.len = v; }), numField("Delay", h.delay, 0, 65535, v => { h.delay = v; })));
     h.steps.forEach((st, i) => {
@@ -1332,7 +1543,7 @@ function renderAdv() {
   const saved = sel ? S.hk.get(hkId(sel.r, sel.c)) : null;
   if (sel && saved && (!S.hkDraft || S.hkDraft.key !== hkId(sel.r, sel.c))) S.hkDraft = { key: hkId(sel.r, sel.c), h: JSON.parse(JSON.stringify(saved)) };
   const d = S.hkDraft && S.hkDraft.h;
-  seg($("#advMode"), sel && d ? U.HIGHER.map((n, i) => [i, n]) : [], d ? d.mode : null, v => {
+  seg($("#advMode"), sel && d ? higherModes() : [], d ? d.mode : null, v => {
     if (!d || v === d.mode) return;
     S.hkDraft = { key: S.hkDraft.key, h: hkBlank(v, sel.r, sel.c) };
     renderAdv();
@@ -1348,13 +1559,14 @@ $("#advApply").onclick = async () => {
   if (!sel || !d) return;
   let qs;
   try { qs = R.higherSet(sel.r, sel.c, d); } catch (e) { notice(e.message); return; }
-  const other = qs.length > 1 ? `${keyName(d.row2, d.col2)} (row ${d.row2}, column ${d.col2})` : null;
-  const ok = await ask("Write advanced key", `${U.HIGHER[d.mode]} on ${keyName(sel.r, sel.c)}${other ? " and " + other : ""}. Nothing here has been tried on a real keyboard. Write it?`);
+  const others = hkOthers(d);
+  const other = others.length ? others.map(o => `${keyName(o.r, o.c)} (row ${o.r}, column ${o.c})`).join(", ") : null;
+  const ok = await ask("Write advanced key", `${higherName(d.mode)} on ${keyName(sel.r, sel.c)}${other ? " and " + other : ""}. Nothing here has been tried on a real keyboard. Write it?`);
   if (!ok) return;
   op("Advanced key", async () => {
     for (const q of qs) await S.drv.run(q);
     await hkRead(sel.r, sel.c);
-    if (qs.length > 1) await hkRead(d.row2, d.col2);
+    for (const o of others) await hkRead(o.r, o.c);
     S.hkDraft = null;
   }, true);
 };
@@ -1365,6 +1577,454 @@ $("#advScan").onclick = () => op("Scan advanced keys", async () => {
   }
 });
 
+const WEB_HID = (() => {
+  const m = { Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51, Quote: 52, Backquote: 53, Comma: 54, Period: 55, Slash: 56, CapsLock: 57, PrintScreen: 70, ScrollLock: 71, Pause: 72, Insert: 73, Home: 74, PageUp: 75, Delete: 76, End: 77, PageDown: 78, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, NumLock: 83, NumpadDivide: 84, NumpadMultiply: 85, NumpadSubtract: 86, NumpadAdd: 87, NumpadEnter: 88, NumpadDecimal: 99, IntlBackslash: 100, ContextMenu: 101, NumpadEqual: 103, ControlLeft: 224, ShiftLeft: 225, AltLeft: 226, MetaLeft: 227, ControlRight: 228, ShiftRight: 229, AltRight: 230, MetaRight: 231 };
+  for (let i = 0; i < 26; i++) m["Key" + String.fromCharCode(65 + i)] = 4 + i;
+  for (let i = 1; i <= 9; i++) { m["Digit" + i] = 29 + i; m["Numpad" + i] = 88 + i; }
+  m.Digit0 = 39;
+  m.Numpad0 = 98;
+  for (let i = 1; i <= 24; i++) m["F" + i] = i <= 12 ? 57 + i : 91 + i;
+  return m;
+})();
+
+const MAC_PAGE = 15;
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
+
+async function macroRead(id) {
+  const M = S.mac;
+  if (!M.info) M.info = await S.drv.run(R.macroInfo());
+  const h = await S.drv.run(R.macroHead(id));
+  const n = h.valid ? h.actNum : 0;
+  const events = [];
+  for (let p = 0; p * MAC_PAGE < n; p++) events.push(...(await S.drv.run(R.macroPage(id, p))));
+  events.length = Math.min(events.length, n);
+  M.sel = id;
+  M.heads.set(id, n);
+  M.draft = {
+    id,
+    mode: h.mode < U.MACRO_MODES.length ? h.mode : 0,
+    repNum: h.repNum >= 1 && h.repNum <= 9999 ? h.repNum : 1,
+    events: events.map(e => ({ down: e.down, delay: e.delay, code: e.code })),
+  };
+}
+
+function macroStop() {
+  const M = S && S.mac;
+  if (!M || !M.rec) return;
+  removeEventListener("keydown", M.rec.dn, true);
+  removeEventListener("keyup", M.rec.up, true);
+  M.rec = null;
+}
+
+function macroRecord() {
+  const M = S.mac, d = M.draft;
+  if (M.rec) { macroStop(); renderMacros(); return; }
+  if (!d) return;
+  if (document.activeElement) document.activeElement.blur();
+  const on = down => e => {
+    if (e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const code = WEB_HID[e.code];
+    if (code == null) { toast("That key cannot be recorded", true); return; }
+    const now = performance.now();
+    d.events.push({ down, delay: d.events.length ? clampInt(now - M.rec.last, 0, U.MACRO_DELAY) : 0, code });
+    M.rec.last = now;
+    renderMacros();
+  };
+  M.rec = { last: performance.now(), dn: on(true), up: on(false) };
+  addEventListener("keydown", M.rec.dn, true);
+  addEventListener("keyup", M.rec.up, true);
+  renderMacros();
+}
+
+function renderMacros() {
+  const ok = has("macroHead");
+  $("#macrosTab").classList.toggle("hidden", !ok);
+  if (!ok) return;
+  const M = S.mac, d = M.draft, n = M.info ? M.info.count : 16;
+  seg($("#macSeg"), Array.from({ length: n }, (_, i) => [i, "M" + i]), M.sel, i => {
+    if (!M.rec) op("Read macro", () => macroRead(i));
+  });
+  $("#macEditor").classList.toggle("hidden", !d);
+  $("#macNote").classList.toggle("hidden", !!d);
+  if (!d) return;
+  const cap = M.info ? M.info.capacity : 0;
+  const others = [...M.heads].filter(([id]) => id !== d.id).reduce((a, [, v]) => a + v, 0);
+  const hold = U.MACRO_MODES[d.mode].hold;
+  $("#macTitle").textContent = `Macro M${d.id}, assign it to a key with the Macros group on the Keys tab`;
+  $("#macCount").textContent = `${d.events.length} events. Capacity ${cap} events in total${others ? `, ${others} used by the other macros read so far` : ""}.`;
+  const mode = $("#macMode");
+  if (!mode.options.length) mode.replaceChildren(...U.MACRO_MODES.map((m, i) => { const o = el("option", null, m.label); o.value = String(i); return o; }));
+  mode.value = String(d.mode);
+  mode.onchange = () => { d.mode = Number(mode.value); renderMacros(); };
+  $("#macRepRow").classList.toggle("hidden", hold);
+  $("#macRep").value = String(d.repNum);
+  $("#macRep").onchange = e => { d.repNum = Number(e.target.value); };
+  $("#macList").replaceChildren(...d.events.map((e, i) => {
+    const li = el("li", "evrow");
+    const btn = (label, fn, off) => {
+      const b = el("button", "btn ghost", label);
+      b.type = "button";
+      b.dataset.write = "";
+      b.disabled = !!off;
+      b.onclick = fn;
+      return b;
+    };
+    const delay = el("input", "num");
+    delay.type = "number";
+    delay.min = "0";
+    delay.max = String(U.MACRO_DELAY);
+    delay.step = "1";
+    delay.value = String(e.delay);
+    delay.dataset.write = "";
+    delay.setAttribute("aria-label", `Delay ms for event ${i + 1}`);
+    delay.onchange = () => { e.delay = clampInt(delay.value, 0, U.MACRO_DELAY); delay.value = String(e.delay); };
+    const swap = j => { const t = d.events[i]; d.events[i] = d.events[j]; d.events[j] = t; renderMacros(); };
+    li.append(el("b", null, String(i + 1)), btn(e.down ? "Key down" : "Key up", () => { e.down = !e.down; renderMacros(); }), keyPicker(e.code, v => { e.code = v; }), delay, el("span", null, "ms"),
+      btn("Move up", () => swap(i - 1), i === 0), btn("Move down", () => swap(i + 1), i === d.events.length - 1), btn("Delete", () => { d.events.splice(i, 1); renderMacros(); }));
+    return li;
+  }));
+  $("#macAddKey").replaceChildren(keyPicker(M.add, v => { M.add = v; }));
+  $("#macRec").textContent = M.rec ? "Stop recording" : "Record";
+  applyGate();
+}
+
+const macAdd = (...downs) => () => {
+  const d = S.mac.draft;
+  if (d) { downs.forEach(down => d.events.push({ down, delay: down ? 0 : 20, code: S.mac.add })); renderMacros(); }
+};
+$("#macAddDown").onclick = macAdd(true);
+$("#macAddUp").onclick = macAdd(false);
+$("#macAddTap").onclick = macAdd(true, false);
+$("#macRec").onclick = macroRecord;
+$("#macClear").onclick = () => { if (S.mac.draft) { S.mac.draft.events = []; renderMacros(); } };
+$("#macSave").onclick = () => op("Save macro", async () => {
+  macroStop();
+  const M = S.mac, d = M.draft;
+  if (!d) throw new Error("Pick a macro slot first");
+  const n = d.events.length, cap = M.info.capacity;
+  const others = [...M.heads].filter(([id]) => id !== d.id).reduce((a, [, v]) => a + v, 0);
+  if (n > cap) throw new Error(`The macro has ${n} events, the keyboard holds ${cap}`);
+  if (others + n > cap) throw new Error(`Not enough space: ${others + n} events would be used, the keyboard holds ${cap}`);
+  const hold = U.MACRO_MODES[d.mode].hold;
+  if (!hold && (!Number.isInteger(d.repNum) || d.repNum < 1 || d.repNum > 9999)) throw new Error("Repeat must be a whole number from 1 to 9999");
+  const sent = d.events.map(e => ({ ...e })), mode = d.mode, rep = d.repNum;
+  await S.drv.run(R.macroHeadSet(d.id, { valid: true, actNum: n, repNum: hold ? 65535 : rep, mode }));
+  for (let p = 0; p * MAC_PAGE < n; p++) await S.drv.run(R.macroPageSet(d.id, p, sent.slice(p * MAC_PAGE, (p + 1) * MAC_PAGE)));
+  await macroRead(d.id);
+  const back = M.draft;
+  if (back.mode !== mode || (!hold && back.repNum !== rep)) throw new Error(`The keyboard reads back mode ${back.mode}, repeat ${back.repNum}`);
+  if (back.events.length !== n) throw new Error(`The keyboard reads back ${back.events.length} events, expected ${n}`);
+  sent.forEach((e, i) => {
+    const g = back.events[i];
+    if (g.down !== e.down || g.delay !== e.delay || g.code !== e.code) throw new Error(`Event ${i + 1} reads back differently`);
+  });
+  toast("Macro saved");
+}, true);
+
+const paintIdx = k => k.r * U.COLS + k.c;
+const paintGet = k => { const i = paintIdx(k), l = S.paint.blocks.get(Math.floor(i / MAC_PAGE)); return l && l[i % MAC_PAGE]; };
+const paintNeed = () => Math.floor(Math.max(...mapCells().filter(k => k.kind === "key").map(paintIdx)) / MAC_PAGE) + 1;
+const colorKey = c => (c && c.custom && (c.r | c.g | c.b) ? `${c.r},${c.g},${c.b}` : "-");
+
+async function paintLoad() {
+  const P = S.paint;
+  for (let b = 0; b < paintNeed(); b++) if (!P.blocks.has(b)) P.blocks.set(b, await S.drv.run(R.keyColorGet(0, b)));
+}
+
+function renderPaint() {
+  const L = S.light, P = S.paint;
+  const ok = has("keyColorGet") && L.areas.some(a => a.index === 0);
+  $("#paintItem").classList.toggle("hidden", !ok);
+  if (!ok) return;
+  $("#paintColor").value = P.color;
+  $("#paintCount").textContent = P.blocks.size ? `${P.touched.size} of ${P.blocks.size} blocks changed` : "Colours not read yet";
+  drawMap($("#paintMap"), {
+    label: k => ({ text: K.describe(S.codes[0]?.[k.r]?.[k.c] ?? 0), title: `row ${k.r}, column ${k.c}` }),
+    on: () => false,
+    style: (k, b) => {
+      const c = paintGet(k);
+      if (!c || !c.custom) return;
+      b.style.background = hex6(c);
+      b.style.color = (c.r * 299 + c.g * 587 + c.b * 114) / 1000 > 140 ? "#000" : "#fff";
+    },
+    pick: (k, ev) => {
+      const paint = () => {
+        const i = paintIdx(k), b = Math.floor(i / MAC_PAGE), l = P.blocks.get(b);
+        if (!l || i % MAC_PAGE >= l.length) return;
+        l[i % MAC_PAGE] = ev.shiftKey || ev.ctrlKey || ev.metaKey ? { r: 0, g: 0, b: 0, custom: false } : { ...rgbOf(P.color), custom: true };
+        P.touched.add(b);
+      };
+      if (P.blocks.size >= paintNeed()) { paint(); renderPaint(); } else op("Read key colours", async () => { await paintLoad(); paint(); });
+    },
+  });
+}
+$("#paintColor").oninput = e => { if (S) S.paint.color = e.target.value; };
+$("#paintRead").onclick = () => op("Read key colours", async () => {
+  S.paint.blocks.clear();
+  S.paint.touched.clear();
+  await paintLoad();
+});
+$("#paintClear").onclick = () => op("Clear key colours", async () => {
+  await paintLoad();
+  S.paint.blocks.forEach((l, b) => { l.forEach((_, i) => { l[i] = { r: 0, g: 0, b: 0, custom: false }; }); S.paint.touched.add(b); });
+}, true);
+$("#paintSave").onclick = () => op("Save key colours", async () => {
+  const P = S.paint;
+  if (!P.touched.size) throw new Error("Paint or clear at least one key first");
+  for (const b of [...P.touched].sort((x, y) => x - y)) {
+    const list = P.blocks.get(b);
+    await S.drv.run(R.keyColorSet(0, b, list));
+    const back = await S.drv.run(R.keyColorGet(0, b));
+    list.forEach((c, i) => { if (colorKey(c) !== colorKey(back[i])) throw new Error(`Colour block ${b}, key ${i + 1} reads back differently`); });
+    P.blocks.set(b, back);
+    P.touched.delete(b);
+  }
+  toast("Key colours saved");
+}, true);
+
+function renderCaps() {
+  $("#capsItem").classList.toggle("hidden", !has("capsColorSet"));
+}
+$("#capsSave").onclick = () => op("Caps lock colour", async () => {
+  const c = rgbOf($("#capsColor").value);
+  await S.drv.run(R.capsColorSet([c.r, c.g, c.b]));
+}, true);
+
+function renderDc() {
+  const D = S.dc;
+  $("#dcItem").classList.toggle("hidden", !D);
+  if (!D) return;
+  $("#dcOn").checked = D.on;
+  $("#dcOpen").value = String(D.base.open);
+  $("#dcMode").value = String(D.base.mode);
+  $("#dcSpeed").value = String(D.base.speed);
+  $("#dcBack").checked = D.base.backward;
+  $("#dcSwatches").replaceChildren(...D.pal.map((c, i) => {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.style.background = hex6(c);
+    b.title = `Slot ${i + 1} ${hex6(c)} alpha ${c.a}`;
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-pressed", String(i === D.slot));
+    b.onclick = () => { D.slot = i; renderDc(); };
+    return b;
+  }));
+  $("#dcColor").value = hex6(D.pal[D.slot]);
+  $("#dcAlpha").value = String(D.pal[D.slot].a);
+  $("#dcSavePal").textContent = `Save palette colour ${D.slot + 1}`;
+}
+$("#dcOn").onchange = e => op("Double colour", async () => { S.dc.on = await S.drv.run(R.dcEnabledSet(e.target.checked)); }, true);
+$("#dcSaveBase").onclick = () => op("Double colour base", async () => {
+  const base = { open: Number($("#dcOpen").value), mode: Number($("#dcMode").value), speed: Number($("#dcSpeed").value), backward: $("#dcBack").checked };
+  S.dc.base = await S.drv.run(R.dcSet(0, "base", base));
+}, true);
+$("#dcSavePal").onclick = () => op("Double colour palette", async () => {
+  const pal = S.dc.pal.map(c => ({ ...c }));
+  pal[S.dc.slot] = { ...rgbOf($("#dcColor").value), a: Number($("#dcAlpha").value) };
+  S.dc.pal = await S.drv.run(R.dcSet(0, "palette", pal));
+}, true);
+
+const wantPoll = () => !!S && (S.calib || S.liveOn) && !$("#mag").classList.contains("hidden");
+
+function liveFill(b, id) {
+  const v = S.liveVals.get(id);
+  if (v == null) return;
+  const p = S.perf.get(id), f = Math.max(0, Math.min(1, v / ((p && p.axisRangeMax) || 3400))) * 100;
+  b.style.background = `linear-gradient(to top, rgba(var(--acc-rgb),.5) ${f}%, transparent ${f}%)`;
+}
+
+async function livePoll() {
+  const me = S;
+  if (me.polling) return;
+  me.polling = true;
+  try {
+    while (S === me && wantPoll()) {
+      for (let r = 0; r < U.ROWS && S === me && wantPoll(); r++) {
+        const vals = await me.drv.run(R.liveRow(1, r));
+        vals.forEach((v, c) => me.liveVals.set(`${r},${c}`, v));
+        document.querySelectorAll(`#liveMap [data-rc^="${r},"]`).forEach(b => liveFill(b, b.dataset.rc));
+      }
+      await new Promise(res => setTimeout(res, 100));
+    }
+  } catch (e) {
+    if (S === me) {
+      me.liveOn = false;
+      notice(`Live key depth stopped: ${e.message}`);
+      $("#liveOn").checked = false;
+    }
+  } finally {
+    me.polling = false;
+  }
+}
+
+function renderLive() {
+  $("#calItem").classList.toggle("hidden", !has("calibrate"));
+  $("#liveItem").classList.toggle("hidden", !has("liveRow"));
+  $("#liveOn").checked = S.liveOn;
+  $("#calText").textContent = S.calib
+    ? "Calibration is running. Press every key all the way down, then press Stop calibration. The bars below follow each key."
+    : "Starts the keyboard's own calibration. Press every key all the way down while it runs, then stop it. The bars below follow each key.";
+  const show = S.liveOn || S.calib;
+  $("#liveMap").classList.toggle("hidden", !show);
+  if (show) drawMap($("#liveMap"), {
+    label: k => ({ text: K.describe(S.codes[0]?.[k.r]?.[k.c] ?? 0), title: `row ${k.r}, column ${k.c}` }),
+    on: () => false,
+    pick: () => {},
+    style: (k, b) => liveFill(b, `${k.r},${k.c}`),
+  });
+  if (wantPoll()) livePoll();
+}
+$("#liveOn").onchange = e => { S.liveOn = e.target.checked; renderLive(); };
+$("#calStart").onclick = () => op("Start calibration", async () => {
+  if (!(await ask("Calibrate keys", "Start the keyboard's calibration? Press every key all the way down, then stop it. Key travel data is replaced."))) return;
+  await S.drv.run(R.calibrate(true));
+  S.calib = true;
+}, true);
+$("#calStop").onclick = () => op("Stop calibration", async () => {
+  await S.drv.run(R.calibrate(false));
+  S.calib = false;
+  S.perf = new Map();
+  S.edit = null;
+}, true);
+
+function renderDeviceExtras() {
+  const pad = S.pad;
+  $("#padItem").classList.toggle("hidden", !pad && !S.fail["Gamepad"]);
+  failNote($("#padNote"), "Gamepad");
+  if (pad) {
+    const cur = pad.enabled ? pad.mode : 0;
+    seg($("#padSeg"), [[0, "Off"], ...(pad.xbox ? [[1, "Xbox"]] : []), ...(pad.normal ? [[2, "Classic"]] : [])], cur, v => {
+      if (v !== cur) op("Gamepad mode", async () => { await S.drv.run(R.handleSet(v)); S.pad = await S.drv.run(R.handleGet()); }, true);
+    }, true);
+    $("#padCompat").checked = pad.compat;
+  }
+  const hap = S.haptic;
+  $("#hapItem").classList.toggle("hidden", !hap && !S.fail["Haptics"]);
+  failNote($("#hapNote"), "Haptics");
+  if (hap) $("#hapOn").checked = hap.enabled;
+  const sc = S.screen;
+  $("#screenItem").classList.toggle("hidden", !sc && !S.fail["Screen"]);
+  failNote($("#scrNote"), "Screen");
+  if (sc) {
+    const max = U.screenMax(sc.type, sc.gifNum);
+    $("#scrText").textContent = `${sc.width} by ${sc.height} pixel screen with ${sc.gifNum} image slot${sc.gifNum === 1 ? "" : "s"}. A GIF can have up to ${max} frames, more are sampled down. It is scaled to cover the screen.`;
+    const slot = $("#scrSlot"), keep = slot.value;
+    slot.replaceChildren(...Array.from({ length: Math.max(1, sc.gifNum) }, (_, i) => { const o = el("option", null, String(i)); o.value = String(i); return o; }));
+    if (keep && Number(keep) < slot.options.length) slot.value = keep;
+    $("#scrFileName").textContent = S.scrFile ? S.scrFile.name : "No file chosen";
+  }
+  const vc = S.voice;
+  $("#voiceItem").classList.toggle("hidden", !vc && !S.fail["Voice"]);
+  failNote($("#vcNote"), "Voice");
+  if (vc) {
+    $("#vcText").textContent = `Needs a plain PCM WAV at ${vc.samplingRate} Hz and ${vc.samplingDepth} bits. Key mappings in use: ${vc.currentKeyVoiceCount} of ${vc.maxKeyCount}.`;
+    $("#vcFileName").textContent = S.vcFile ? S.vcFile.name : "No file chosen";
+    $("#vcKeyBox").replaceChildren(keyPicker(S.vcKey, v => { S.vcKey = v; }));
+  }
+  const scoped = has("reset") && R.reset.length > 0;
+  $("#resetItem").classList.toggle("hidden", !has("reset"));
+  $("#resetScope").classList.toggle("hidden", !scoped);
+  if (scoped && !$("#resetScope").options.length) $("#resetScope").replaceChildren(...U.RESET_SCOPES.map((n, i) => { const o = el("option", null, n); o.value = String(i); return o; }));
+}
+$("#padCompat").onchange = e => op("Gamepad compatibility", async () => { await S.drv.run(R.handleCompatSet(e.target.checked)); S.pad = await S.drv.run(R.handleGet()); }, true);
+$("#hapOn").onchange = e => {
+  if (e.target.checked !== S.haptic.enabled) op("Haptics", async () => { await S.drv.run(R.hapticSet()); S.haptic = await S.drv.run(R.hapticGet()); }, true);
+};
+$("#resetGo").onclick = () => op("Factory reset", async () => {
+  const scoped = R.reset.length > 0, i = Number($("#resetScope").value);
+  const what = scoped ? U.RESET_SCOPES[i].toLowerCase() : "everything";
+  if (!(await ask("Reset keyboard", `Reset ${what} on the keyboard to factory values? This cannot be undone.`))) return;
+  await S.drv.run(R.reset(i));
+  await loadAll();
+}, true);
+
+const progress = (id, i, n) => {
+  const p = $(id);
+  p.classList.remove("hidden");
+  p.max = n;
+  p.value = i;
+};
+
+async function gifFrames(file, w, h, max) {
+  if (typeof ImageDecoder !== "function") throw new Error("This browser cannot decode GIF frames. Use Chrome, Edge or Opera");
+  const dec = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type || "image/gif" });
+  try {
+    await dec.tracks.ready;
+    const count = dec.tracks.selectedTrack.frameCount, take = Math.min(count, max);
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext("2d", { willReadFrequently: true });
+    const out = [];
+    for (let i = 0; i < take; i++) {
+      const { image } = await dec.decode({ frameIndex: Math.floor(i * count / take) });
+      const s = Math.max(w / image.displayWidth, h / image.displayHeight), dw = image.displayWidth * s, dh = image.displayHeight * s;
+      cx.fillStyle = "#000";
+      cx.fillRect(0, 0, w, h);
+      cx.drawImage(image, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      image.close();
+      out.push(cx.getImageData(0, 0, w, h).data);
+    }
+    return out;
+  } finally {
+    dec.close();
+  }
+}
+
+$("#scrPick").onclick = () => $("#scrFile").click();
+$("#scrFile").onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (f && S) { S.scrFile = f; render(); }
+};
+$("#scrGo").onclick = () => op("Upload to screen", async () => {
+  const sc = S.screen, f = S.scrFile;
+  if (!sc || !f) throw new Error("Choose a GIF first");
+  const slot = Number($("#scrSlot").value);
+  const frames = await gifFrames(f, sc.width, sc.height, U.screenMax(sc.type, sc.gifNum));
+  const streams = U.screenFrames(frames, sc.width, sc.height);
+  const chunks = U.screenChunks(streams);
+  if (!(await ask("Upload to screen", `Replace image slot ${slot} with ${frames.length} frame${frames.length === 1 ? "" : "s"} from ${f.name}? This sends ${chunks.length} chunks and can take a while.`))) return;
+  await S.drv.run(R.displayClear(slot, frames.length, sc.width * sc.height * 2));
+  for (let i = 0; i < chunks.length; i++) {
+    await S.drv.run(chunks[i]);
+    if (i % 20 === 0 || i === chunks.length - 1) progress("#scrProg", i + 1, chunks.length);
+  }
+  await S.drv.run(R.displayBoot(slot));
+  toast("Screen updated");
+}, true);
+
+$("#vcPick").onclick = () => $("#vcFile").click();
+$("#vcFile").onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (f && S) { S.vcFile = f; render(); }
+};
+$("#vcGo").onclick = () => op("Upload voice", async () => {
+  const f = S.vcFile;
+  if (!S.voice || !f) throw new Error("Choose a WAV file first");
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  U.wavCheck(bytes, S.voice);
+  const num = Number($("#vcNum").value);
+  const name = f.name.replace(/\.wav$/i, "").replace(/[^\x20-\x7e]/g, "_").slice(0, 36);
+  const chunks = U.voiceChunks(bytes);
+  if (!(await ask("Upload voice", `Write ${f.name} (${bytes.length} bytes) to voice number ${num}?`))) return;
+  await S.drv.run(R.voiceStart(num, bytes.length, bytes.slice(0, 44)));
+  for (let i = 0; i < chunks.length; i++) {
+    await S.drv.run(chunks[i]);
+    if (i % 20 === 0 || i === chunks.length - 1) progress("#vcProg", i + 1, chunks.length);
+  }
+  await S.drv.run(R.voiceStop(num, bytes.length, name));
+  S.voice = await S.drv.run(R.voiceParams());
+  toast("Voice uploaded");
+}, true);
+$("#vcMap").onclick = () => op("Map key to voice", async () => {
+  await S.drv.run(R.voiceKeySet(S.vcKey, Number($("#vcVol").value), Number($("#vcNum").value)));
+  S.voice = await S.drv.run(R.voiceParams());
+}, true);
+
 function render() {
   if (!S) return;
   renderStats();
@@ -1372,11 +2032,14 @@ function render() {
   renderKeys();
   renderExtras();
   renderAdv();
+  renderMacros();
   renderLight();
-  if (S.feat.switches.magnetic) { renderMag(); renderAxis(); }
+  if (S.feat.switches.magnetic) { renderMag(); renderAxis(); renderLive(); }
   renderDevice();
+  renderDeviceExtras();
   applyGate();
-  if (!S.feat.switches.magnetic && ["mag", "axis"].some(t => !$("#" + t).classList.contains("hidden"))) showTab("basics");
+  const gone = [...(S.feat.switches.magnetic ? [] : ["mag", "axis"]), ...(has("macroHead") ? [] : ["macros"])];
+  if (gone.some(t => !$("#" + t).classList.contains("hidden"))) showTab("basics");
 }
 
 function showTab(name) {
@@ -1385,17 +2048,24 @@ function showTab(name) {
     b.setAttribute("aria-selected", String(b.dataset.tab === name));
   });
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("hidden", p.id !== name));
-  if (S) render();
+  if (S) {
+    if (name !== "mag") S.liveOn = false;
+    if (name !== "macros") macroStop();
+    render();
+  }
 }
 document.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
 
 async function attach(dev) {
-  const drv = new U.Driver(dev, { onLog: frameLogWithNote, timeout: DEMO ? 300 : 1500 });
+  const v3 = XSYD3.isV3(dev);
+  const D = v3 ? XSYD3 : U;
+  R = D.req;
+  const drv = new D.Driver(dev, { onLog: frameLogWithNote, timeout: DEMO ? 300 : 1500 });
   await drv.open();
   try {
     const info = await drv.run(R.info());
     const feat = await drv.run(R.features());
-    S = { drv, dev, info, feat, layer: 0, group: "Letters", fail: {}, codes: {}, names: [], rates: [], perf: new Map(), defaults: new Map(), selP: [], edit: null };
+    S = { drv, dev, v3, info, feat, calib: false, liveOn: false, polling: false, liveVals: new Map(), vcKey: 4, layer: 0, group: "Letters", fail: {}, codes: {}, names: [], rates: [], perf: new Map(), defaults: new Map(), selP: [], edit: null };
     await loadAll();
   } catch (e) {
     S = null;
@@ -1417,6 +2087,7 @@ async function attach(dev) {
 
 function detach() {
   if (S) {
+    macroStop();
     const d = S.drv;
     S = null;
     d.close().catch(() => {});
@@ -1481,7 +2152,7 @@ $("#renameBtn").onclick = () => op("Rename slot", async () => {
 $("#keyApply").onclick = () => op("Assign key", async () => {
   const k = S.selK, code = S.pending;
   if (!k || code == null) throw new Error("Pick a key and a code first");
-  if (!K.canAssign(code)) throw new Error("That code cannot be assigned from this page");
+  if (!K.canAssign(code, true)) throw new Error("That code cannot be assigned from this page");
   const yes = await ask("Assign key", `Set row ${k.r}, column ${k.c} on layer ${S.layer} to ${K.describe(code)} (${K.hex4(code)})?`);
   if (!yes) return;
   S.codes[S.layer][k.r][k.c] = await S.drv.run(R.keySet(S.layer, k.r, k.c, code));
@@ -1489,7 +2160,7 @@ $("#keyApply").onclick = () => op("Assign key", async () => {
 }, true);
 $("#keyDefault").onclick = () => op("Restore default", async () => {
   const k = S.selK, code = defaultCode();
-  if (!k || code == null || !K.canAssign(code)) throw new Error("The default for this key cannot be assigned from this page");
+  if (!k || code == null || !K.canAssign(code, true)) throw new Error("The default for this key cannot be assigned from this page");
   const yes = await ask("Restore default", `Set row ${k.r}, column ${k.c} on layer ${S.layer} back to ${K.describe(code)} (${K.hex4(code)})?`);
   if (!yes) return;
   S.codes[S.layer][k.r][k.c] = await S.drv.run(R.keySet(S.layer, k.r, k.c, code));
@@ -1505,7 +2176,7 @@ $("#comboUse").onclick = () => {
 $("#hexUse").onclick = () => {
   const t = $("#hexIn").value.trim();
   const v = /^(0x)?[0-9a-f]{1,4}$/i.test(t) ? parseInt(t.replace(/^0x/i, ""), 16) : NaN;
-  if (!K.canAssign(v)) { notice("That code is not a normal key, combo, media key or mouse button, so it cannot be assigned here."); return; }
+  if (!K.canAssign(v, true)) { notice("That code is not one this page can assign."); return; }
   notice("");
   S.pending = v;
   renderKeys();
@@ -1578,7 +2249,7 @@ addEventListener("resize", () => { if (S && !busy) render(); });
 async function start() {
   try {
     if (DEMO) {
-      await connectDevice(new U.DemoDevice({ layout: DEMO_RAW, axis: QS.get("axis") === "v2" ? "v2" : "v1" }));
+      await connectDevice(DEMO_RAW.toLowerCase() === "v3" ? new XSYD3.DemoDevice({}) : new U.DemoDevice({ layout: DEMO_RAW, axis: QS.get("axis") === "v2" ? "v2" : "v1", dc: true }));
     } else if (IS_MOBILE || !navigator.hid) {
       $("#connect").classList.add("hidden");
       $("#connectHero").classList.add("hidden");

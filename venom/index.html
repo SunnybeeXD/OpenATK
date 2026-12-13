@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>{const d=new URLSearchParams(location.search).get('demo');if((d!==null&&!['0','false','off','no'].includes(d.toLowerCase()))||navigator.hid)document.documentElement.classList.add('starting')}
+try{const t=localStorage.getItem('openatk.theme');if(t)document.documentElement.dataset.theme=t.replace(/[^a-z]/g,'').slice(0,12)}catch{}
+addEventListener('storage',e=>{if(e.key==='openatk.theme')document.documentElement.dataset.theme=String(e.newValue||'').replace(/[^a-z]/g,'').slice(0,12)});
+addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data&&e.data.type==='openatk-theme')document.documentElement.dataset.theme=String(e.data.theme).replace(/[^a-z]/g,'').slice(0,12)});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==window){e.preventDefault();parent.postMessage({type:'openatk-palette'},location.origin)}});</script>
+<title>Venom keyboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ui.css">
+<style>
+html.starting #hero{display:none}
+.startup{display:none;margin:56px auto 0;max-width:760px;text-align:center;color:var(--dim)}
+html.starting .startup{display:block}
+.hero .demo{display:inline-block;margin-left:14px;color:var(--dim);font-size:13px}
+.gate{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;color:var(--ink)}
+.gate span{flex:1}
+.foot{line-height:1.5}
+.gatenote{margin:0 0 16px}
+.gridbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.row2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.row2 input[type=text]{width:240px}
+.kmap{position:relative;margin:16px 0 6px;max-width:100%}
+.kk{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:var(--card);
+  color:var(--ink);font:500 11px/1.2 var(--sans);text-align:center;overflow:hidden;cursor:pointer;transition:border-color .12s,color .12s,background-color .12s}
+.kk:hover:not(:disabled){border-color:var(--dimmer)}
+.kk[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:rgba(var(--acc-rgb),.14)}
+.kk.dim{opacity:.5}
+.kk.mark{box-shadow:inset 0 -3px 0 rgba(var(--acc-rgb),.7)}
+.kk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.kk small{font:400 9.5px var(--mono);color:var(--dim);overflow:hidden;max-width:100%;white-space:nowrap}
+.picker{display:flex;flex-wrap:wrap;gap:4px;max-height:200px;overflow:auto;margin-top:12px;padding:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.kc{padding:6px 9px;border:1px solid var(--line2);border-radius:5px;background:var(--card);color:var(--ink);font:500 12px var(--mono);cursor:pointer}
+.kc:hover{border-color:var(--dim)}
+.kc[aria-pressed=true]{border-color:var(--acc);background:rgba(var(--acc-rgb),.14)}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 22px;margin-top:14px}
+.fields label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--dim)}
+.fields input,.fields select{width:100%}
+.fields small{color:var(--dimmer);font-size:11.5px}
+.cur{margin-top:10px;font:400 12.5px var(--mono);color:var(--dim)}
+.cur b{color:var(--ink);font-weight:500}
+.list{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--dim)}
+.list li{padding:5px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border:0}
+.list b{color:var(--ink);font-weight:500}
+.busy #app main{opacity:.6;pointer-events:none}
+.busy #app aside .tabs{pointer-events:none}
+.seg button{flex:0 0 auto}
+.seg:empty{display:none}
+.hero .art.reel{max-width:440px;margin-left:auto;margin-right:auto}
+.cols{display:grid;gap:0 36px;align-items:start}
+.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1100px){.cols.two{grid-template-columns:1fr}}
+.logbar{display:flex;gap:9px;margin-top:12px}
+.colorrow{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;color:var(--dim)}
+.colorrow input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--line2);border-radius:6px;background:var(--card)}
+@media(max-width:820px){.row2 input[type=text]{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <a class="brand" href="../index.html" aria-label="OpenATK">
+    <span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" style="color:var(--acc)" stroke-width="1.8" aria-hidden="true"><path d="M12 2.5c3.7 0 5.6 2.6 5.7 6.6l.3 6.4c.2 4.1-2.3 6.5-6 6.5s-6.2-2.4-6-6.5l.3-6.4C6.4 5.1 8.3 2.5 12 2.5Z"/><path d="M12 2.8v6.4M6.5 9.6c3.6 1 7.4 1 11 0" stroke-linecap="round"/></svg></span>
+    <b>Open<span>ATK</span></b>
+  </a>
+  <div class="devhead">
+    <h1 id="headerName">Venom keyboard</h1>
+    <div class="status off" id="status">Not connected</div>
+  </div>
+  <a class="btn ghost icon" href="https://github.com/SunnybeeXD/OpenATK" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+  <button class="btn" id="connect" type="button">Connect</button>
+</header>
+
+<div class="notice error hidden" id="notice" role="status" aria-live="polite"></div>
+<div class="demobar hidden" id="demoBar" role="status">
+  <span><b>Demo mode.</b> This is a simulated keyboard. Nothing is sent to hardware and nothing is saved.</span>
+  <a href="../index.html" target="_top">Exit demo</a>
+</div>
+<div class="startup" id="startup" role="status">Looking for your keyboard...</div>
+
+<div class="hero" id="hero">
+  <div class="art reel"><img src="../assets/venom/keyboard.svg" alt=""></div>
+  <div class="kicker">WebHID configurator</div>
+  <h2>Tune your Geonworks Venom or SharpKB keyboard, right in the browser</h2>
+  <p>For keyboards that use the venom.how web driver: the Venom HE boards and the other SharpKB firmware keyboards.
+     Plug the keyboard in by cable, close venom.how in every tab, then connect.</p>
+  <button class="btn" id="connectHero" type="button">Connect keyboard</button><a class="demo" href="?demo=1" id="demoLink">Try a simulated keyboard</a>
+  <p class="fine">Use Chrome, Edge or Opera. This page was written from the public venom.how web driver and has not been tested on a real keyboard.
+     <a href="../docs/venom-protocol.md">Protocol notes</a></p>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="devcard">
+      <div class="art" id="devArt"><img src="../assets/venom/keyboard.svg" alt="Venom keyboard"></div>
+      <div class="minis">
+        <div class="mini"><div class="k">Profile</div><div class="v" id="sProfile">-</div></div>
+        <div class="mini"><div class="k">Firmware</div><div class="v" id="sFw">-</div></div>
+        <div class="mini"><div class="k">USB</div><div class="v" id="sUsb">-</div></div>
+        <div class="mini"><div class="k">NKRO</div><div class="v" id="sNkro">-</div></div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Settings">
+      <button role="tab" data-tab="basics" aria-pressed="true" aria-selected="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Keyboard</button>
+      <button role="tab" data-tab="keys" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 20 14" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x=".65" y=".65" width="18.7" height="12.7" rx="2"/><path d="M4 4.5h1M7 4.5h1M10 4.5h1M13 4.5h1M4 7.5h1M7 7.5h1M10 7.5h1M13 7.5h1M6.5 10.5h7" stroke-linecap="round"/></svg>Remap</button>
+      <button role="tab" data-tab="act" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M5 17h14M7 21h10"/></svg>Actuation</button>
+      <button role="tab" data-tab="sw" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16"/><path d="m4 8 3-3 3 3M14 16l3 3 3-3"/></svg>Switches</button>
+      <button role="tab" data-tab="adv" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8Z"/></svg>Advanced keys</button>
+      <button role="tab" data-tab="light" aria-pressed="false" aria-selected="false" id="lightTab"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Lighting</button>
+      <button role="tab" data-tab="device" aria-pressed="false" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
+    </nav>
+    <label class="gate" for="allow"><span>Allow changes</span><input type="checkbox" class="sw" id="allow"></label>
+    <p class="foot">Off by default. Untested on hardware.</p>
+  </aside>
+
+  <main>
+    <div class="notice gatenote" id="gateNote">Changes are off, so this page only reads from the keyboard. Turn on Allow changes in the sidebar to edit anything.</div>
+
+    <section class="panel" id="basics" role="tabpanel">
+      <div class="phead"><div><h2>Keyboard</h2><p>Profiles and the keyboard-wide settings.</p></div></div>
+      <div class="item">
+        <h3>Profile</h3>
+        <p>The keyboard keeps four profiles. Each has its own remap, actuation and lighting.</p>
+        <div class="seg" id="profileSeg" aria-label="Profile"></div>
+        <div class="row2">
+          <input type="text" id="renameText" maxlength="30" aria-label="New name for this profile" placeholder="New name for this profile">
+          <button class="btn ghost" id="renameBtn" type="button" data-write>Rename profile</button>
+        </div>
+        <div class="note hidden" id="profileNote"></div>
+      </div>
+      <div class="item row">
+        <div><div class="t">NKRO</div><div class="d">When off, the keyboard sends in 6 key rollover mode.</div></div>
+        <input type="checkbox" class="sw" id="nkroOn" data-write aria-label="NKRO">
+      </div>
+      <div class="item row hidden" id="oneKItem">
+        <div><div class="t">1000 Hz mode</div><div class="d">Lowers the polling rate to 1000 Hz.</div></div>
+        <input type="checkbox" class="sw" id="oneKOn" data-write aria-label="1000 Hz mode">
+      </div>
+      <div class="item">
+        <div class="t">Tap hold</div>
+        <div class="d">How long a tap hold key must be held to count as a hold.</div>
+        <div class="slider"><span class="lbl">Duration</span><input type="range" id="thMs" min="100" max="1000" step="10" data-write><output id="thMsOut">-</output></div>
+        <label class="inline" style="margin-top:12px"><input type="checkbox" class="sw" id="holdNext" data-write> Hold after the next key: pressing another key turns a pending tap hold into a hold</label>
+      </div>
+      <div class="item row">
+        <div><div class="t">Disable OKS</div><div class="d">When on, every OKS key sends only its press code.</div></div>
+        <input type="checkbox" class="sw" id="noOks" data-write aria-label="Disable OKS">
+      </div>
+      <div class="item">
+        <div class="t">Key locks</div>
+        <div class="d">Block keys that are easy to hit by mistake in a game.</div>
+        <div class="row2" id="lockRow"></div>
+      </div>
+      <div class="note hidden" id="basicsNote"></div>
+    </section>
+
+    <section class="panel hidden" id="keys" role="tabpanel">
+      <div class="phead"><div><h2>Remap</h2><p>Pick a key, choose what it should send, then assign it.</p></div></div>
+      <div class="seg" id="layerSeg" aria-label="Layer"></div>
+      <div class="kmap" id="keyMap"></div>
+      <div class="item">
+        <h3 id="keyTitle">No key selected</h3>
+        <div class="cur" id="keyCur"></div>
+        <div class="seg" id="groupSeg" aria-label="Code group"></div>
+        <div class="picker" id="picker"></div>
+        <div class="cur" id="keyNew"></div>
+        <div class="row2">
+          <button class="btn" id="keyApply" type="button" data-write>Assign to key</button>
+        </div>
+        <div class="note">Macro keys play macros recorded with the Venom driver. DKS keys and modifier combos made in the Venom driver are shown but not edited here.</div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="act" role="tabpanel">
+      <div class="phead"><div><h2>Actuation</h2><p>Actuation point, rapid trigger and deadzone, key by key.</p></div></div>
+      <div class="gridbar">
+        <button class="btn ghost" id="actAll" type="button">Select all keys</button>
+        <button class="btn ghost" id="actNone" type="button">Clear selection</button>
+        <span class="note" style="margin:0">Click a key to select it. Shift or Ctrl click adds more keys.</span>
+      </div>
+      <div class="kmap" id="actMap"></div>
+      <div class="item">
+        <h3 id="actTitle">No key selected</h3>
+        <div class="seg" id="presetSeg" aria-label="Presets"></div>
+        <div class="seg" id="rtSeg" aria-label="Rapid trigger"></div>
+        <div class="fields" id="actFields"></div>
+        <div class="note" id="actNote"></div>
+        <div class="row2"><button class="btn" id="actApply" type="button" data-write>Apply to selected keys</button></div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="sw" role="tabpanel">
+      <div class="phead"><div><h2>Switches</h2><p>Tell the keyboard which switch is in each key, so it scales the travel right.</p></div></div>
+      <div class="gridbar">
+        <button class="btn ghost" id="swAll" type="button">Select all keys</button>
+        <button class="btn ghost" id="swNone" type="button">Clear selection</button>
+      </div>
+      <div class="kmap" id="swMap"></div>
+      <div class="item">
+        <h3 id="swTitle">No key selected</h3>
+        <div class="seg" id="swSeg" aria-label="Switch"></div>
+        <div class="row2"><button class="btn" id="swApply" type="button" data-write>Apply to selected keys</button></div>
+        <div class="note">Recalibrate after changing switches. The actuation limit follows the travel of the switch.</div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="adv" role="tabpanel">
+      <div class="phead"><div><h2>Advanced keys</h2><p>Tap hold, OKS, SOCD and focus keys.</p></div></div>
+      <div class="seg" id="advLayerSeg" aria-label="Layer"></div>
+      <div class="kmap" id="advMap"></div>
+      <div class="note">Click a key. For SOCD and focus keys, Shift or Ctrl click more keys.</div>
+      <div class="item">
+        <h3 id="advTitle">No key selected</h3>
+        <div class="cur" id="advCur"></div>
+        <div class="seg" id="advMode" aria-label="Advanced key type"></div>
+        <div id="advFields"></div>
+        <div class="row2">
+          <button class="btn" id="advApply" type="button" data-write>Apply</button>
+          <button class="btn ghost" id="advClear" type="button" data-write>Remove</button>
+        </div>
+      </div>
+      <div class="item">
+        <div class="t">Focus keys</div>
+        <div class="d">Scans up to 10 keys first to cut their latency.</div>
+        <div class="cur" id="focusCur"></div>
+        <div class="row2">
+          <label class="inline"><input type="checkbox" class="sw" id="focusOn" data-write> Enabled</label>
+          <button class="btn ghost" id="focusApply" type="button" data-write>Use selected keys</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="light" role="tabpanel">
+      <div class="phead"><div><h2>Lighting</h2><p>Effects, colours, brightness and sleep.</p></div></div>
+      <div class="seg" id="slotSeg" aria-label="Lighting layer"></div>
+      <div class="cols two">
+        <div class="item">
+          <div class="t">Effect</div>
+          <div class="seg" id="effectSeg" aria-label="Effect"></div>
+          <div class="slider" id="lbRow"><span class="lbl">Brightness</span><input type="range" id="lb" min="0" max="255" step="1" data-write><output id="lbOut">0</output></div>
+          <div class="slider" id="lsRow"><span class="lbl">Speed</span><input type="range" id="ls" min="0" max="20" step="1" data-write><output id="lsOut">0</output></div>
+          <label class="inline" id="ldRow" style="margin-top:12px"><input type="checkbox" class="sw" id="ld" data-write> Reverse direction</label>
+          <label class="inline" id="lrRow" style="margin-top:12px"><input type="checkbox" class="sw" id="lr" data-write> Use my colour</label>
+          <div class="colorrow" id="lcRow">Colour <input type="color" id="lc" data-write></div>
+          <div class="row2"><button class="btn" id="lightApply" type="button" data-write>Save effect</button></div>
+        </div>
+        <div class="item">
+          <div class="t">Keyboard brightness</div>
+          <div class="slider"><span class="lbl">Brightness</span><input type="range" id="gb" min="0" max="20" step="1" data-write><output id="gbOut">0</output></div>
+          <div class="t" style="margin-top:22px">Indicators</div>
+          <div class="colorrow">Profile colour <input type="color" id="pcol" data-write></div>
+          <div class="colorrow">Lock indicator colour <input type="color" id="icol" data-write></div>
+          <div class="t" style="margin-top:22px">Lighting sleep</div>
+          <div class="row2">
+            <label class="inline">Dim after <select class="sel" id="dimSel" data-write></select></label>
+            <label class="inline">Off after <select class="sel" id="offSel" data-write></select></label>
+          </div>
+        </div>
+      </div>
+      <div class="note hidden" id="lightNote"></div>
+    </section>
+
+    <section class="panel hidden" id="device" role="tabpanel">
+      <div class="phead"><div><h2>Device</h2><p>What the keyboard reports about itself, calibration and reset.</p></div></div>
+      <div class="item">
+        <h3>Name and picture</h3>
+        <p>Shown on the start page and in this tab. Saved only in this browser on this PC, never sent to the keyboard.</p>
+        <div class="row2">
+          <input type="text" id="aliasIn" maxlength="40" placeholder="Keyboard name" aria-label="Keyboard name">
+          <button class="btn" id="aliasSave" type="button">Save name</button>
+          <button class="btn ghost" id="picPick" type="button">Choose picture</button>
+          <button class="btn ghost" id="lookReset" type="button">Reset</button>
+          <input type="file" id="picFile" accept="image/*" class="hidden">
+        </div>
+      </div>
+      <div class="item"><table class="kv" id="kv"></table>
+        <div class="gridbar"><button class="btn ghost" id="refresh" type="button">Refresh</button><button class="btn ghost hidden" id="disconnect" type="button">Disconnect</button></div></div>
+      <div class="item">
+        <h3>Calibration</h3>
+        <label class="inline" style="margin-top:8px"><input type="checkbox" class="sw" id="autoCal" data-write> Auto calibration</label>
+        <p class="note">Reset calibration clears the stored values. Press every key fully once afterwards so the keyboard learns them again.</p>
+        <div class="row2"><button class="btn ghost" id="recal" type="button" data-write>Reset calibration</button></div>
+      </div>
+      <div class="item">
+        <h3>Factory reset</h3>
+        <p>Puts every profile and setting back to the factory defaults.</p>
+        <div class="row2"><button class="btn quiet" id="reset" type="button" data-write>Factory reset</button></div>
+      </div>
+      <div class="item">
+        <h3>Not supported here</h3>
+        <p>Use venom.how for these. This page never writes them.</p>
+        <ul class="list" id="missing"></ul>
+      </div>
+      <div class="item">
+        <h3>Frame log</h3>
+        <p>Every 64 byte report sent and received, in hex, with trailing zeros trimmed.</p>
+        <div id="log" aria-live="polite"></div>
+        <div class="logbar"><button class="btn ghost" id="logCopy" type="button">Copy log</button><button class="btn ghost" id="logClear" type="button">Clear log</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+</div>
+
+<div class="modal hidden" id="askModal" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+  <div class="mbox">
+    <h3 id="askTitle"></h3>
+    <div class="mstep" id="askText"></div>
+    <div class="erow" style="justify-content:center"><button class="btn" id="askYes" type="button">Write</button><button class="btn ghost" id="askNo" type="button">Cancel</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="layouts.js"></script>
+<script src="protocol.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const QS = new URLSearchParams(location.search);
+const EMBED = QS.get("embed") === "1";
+if (EMBED) document.body.classList.add("embed");
+const DEMO_RAW = QS.get("demo");
+const DEMO = DEMO_RAW !== null && !["0", "false", "off", "no"].includes(DEMO_RAW.toLowerCase());
+if (DEMO) $("#demoLink").classList.add("hidden");
+
+const V = VENOM, R = V.req;
+const IS_MOBILE = navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const hex = a => Array.from(a).map(b => b.toString(16).padStart(2, "0")).join(" ");
+const devId = d => `${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
+const toHex = c => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+const fromHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const LOCKS = [[1, "Left Win"], [2, "Right Win"], [4, "Alt + F4"], [8, "Alt + Tab"]];
+const MINUTES = [[0, "Never"], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1} min`])];
+const PRESETS = [["Beginner", 1, 0.5, 0.5], ["Experienced", 0.5, 0.3, 0.2], ["Advanced", 0.3, 0.3, 0.1]];
+
+let S = null;
+let busy = false;
+let askResolve = null;
+
+function toast(msg, bad) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { t.className = ""; }, 2600);
+}
+
+function notice(msg) {
+  const n = $("#notice");
+  n.textContent = msg || "";
+  n.classList.toggle("hidden", !msg);
+}
+
+function logLine(cls, label, bytes) {
+  const box = $("#log");
+  const row = el("div", cls);
+  let body = "";
+  if (bytes && bytes.length) {
+    let end = bytes.length;
+    while (end > 2 && bytes[end - 1] === 0) end--;
+    body = hex(bytes.slice(0, end)) + (end < bytes.length ? `  (${bytes.length} bytes)` : "");
+  }
+  row.textContent = `${new Date().toISOString().slice(11, 23)}  ${label}  ${body}`.trimEnd();
+  box.append(row);
+  while (box.childElementCount > 500) box.firstChild.remove();
+}
+const frameLog = (cls, bytes) => logLine(cls, cls === "tx" ? "TX" : "RX", bytes);
+
+function ask(title, text) {
+  $("#askTitle").textContent = title;
+  $("#askText").textContent = text;
+  $("#askModal").classList.remove("hidden");
+  $("#askYes").focus();
+  return new Promise(res => { askResolve = res; });
+}
+function askDone(v) {
+  $("#askModal").classList.add("hidden");
+  const r = askResolve;
+  askResolve = null;
+  if (r) r(v);
+}
+$("#askYes").onclick = () => askDone(true);
+$("#askNo").onclick = () => askDone(false);
+
+function applyGate() {
+  const on = !!S && S.drv.writes;
+  document.querySelectorAll("[data-write]").forEach(b => { b.disabled = !on; });
+  $("#gateNote").classList.toggle("hidden", on);
+}
+
+async function op(label, fn, isWrite) {
+  if (busy || !S) return;
+  if (isWrite && !S.drv.writes) {
+    notice("Changes are off. Turn on Allow changes in the sidebar first.");
+    return;
+  }
+  busy = true;
+  document.body.classList.add("busy");
+  const before = S.drv.sentWrites;
+  try {
+    await fn();
+    notice("");
+    logLine("rx", `${label} done`);
+  } catch (e) {
+    console.error(e);
+    logLine("er", `${label} failed: ${e.message}`);
+    const sent = S && S.drv.sentWrites !== before;
+    notice(`${label} failed: ${e.message}.` + (isWrite && sent ? " The keyboard may or may not have applied it. Use Refresh on the Device tab to read it back." : ""));
+  } finally {
+    busy = false;
+    document.body.classList.remove("busy");
+    if (S) render();
+  }
+}
+
+function seg(box, items, current, onPick, write) {
+  box.replaceChildren(...items.map(([val, label]) => {
+    const b = el("button", null, label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(val === current));
+    if (write) b.dataset.write = "";
+    b.onclick = () => onPick(val);
+    return b;
+  }));
+}
+
+function custom() {
+  if (DEMO || !S) return {};
+  try { return JSON.parse(localStorage.getItem("openatk.dev." + devId(S.dev)) || "{}") || {}; } catch { return {}; }
+}
+
+function displayName() {
+  const a = typeof custom().alias === "string" ? custom().alias.trim() : "";
+  const n = (S.dev.productName || "").trim();
+  return a || n || (S.layout ? S.layout.name : "Venom keyboard");
+}
+
+function layoutArt() {
+  const cells = S ? S.keys : [];
+  if (!cells.length) return null;
+  const u = 40, W = Math.max(...cells.map(k => k.x + k.w)) * u, H = Math.max(...cells.map(k => k.y + k.h)) * u, m = 18;
+  const keys = cells.map(k => `<rect x="${k.x * u + 1.5}" y="${k.y * u + 1.5}" width="${k.w * u - 3}" height="${k.h * u - 3}" rx="5" fill="#2b343f" stroke="#303a46"/>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W + 2 * m} ${H + 2 * m}"><rect x="1" y="1" width="${W + 2 * m - 2}" height="${H + 2 * m - 2}" rx="14" fill="#14181d" stroke="#48566a" stroke-width="2"/><g transform="translate(${m} ${m})">${keys}</g></svg>`;
+  return "data:image/svg+xml;base64," + btoa(svg);
+}
+
+function applyLook() {
+  const p = custom().pic;
+  $("#devArt img").src = typeof p === "string" && p.startsWith("data:image/") ? p : layoutArt() || "../assets/venom/keyboard.svg";
+  $("#aliasIn").value = custom().alias || "";
+}
+
+function remember() {
+  if (DEMO || !S) return;
+  try {
+    const k = "openatk.dev." + devId(S.dev);
+    const old = JSON.parse(localStorage.getItem(k) || "{}");
+    const patch = { name: displayName(), kind: "venom", at: Date.now() };
+    patch.img = typeof old.pic === "string" ? old.pic : layoutArt();
+    localStorage.setItem(k, JSON.stringify({ ...old, ...patch }));
+  } catch {}
+}
+
+function saveLook(patch) {
+  if (DEMO) { toast("Demo mode: not saved", true); return; }
+  try {
+    const k = "openatk.dev." + devId(S.dev);
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || "{}"), ...patch }));
+  } catch { toast("Could not save in this browser", true); return; }
+  remember();
+  render();
+}
+
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const r = Math.min(1, 320 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * r));
+      c.height = Math.max(1, Math.round(im.height * r));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL("image/webp", 0.85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    im.src = url;
+  });
+}
+
+function fallbackKeys() {
+  const used = new Set();
+  for (let k = 0; k < V.KEYS; k++) if (S.map[0][k] && (S.map[0][k].type !== 1 || S.map[0][k].code > 1)) used.add(k);
+  const list = used.size ? [...used] : Array.from({ length: V.KEYS }, (_, i) => i);
+  return list.map((key, i) => ({ key, x: i % 16, y: Math.floor(i / 16), w: 1, h: 1 }));
+}
+
+async function loadKeymap(layer) {
+  const d = S.drv;
+  const t = await V.readChunks(d, c => R.keyType(layer, c));
+  const c = await V.readChunks(d, ch => R.keyCode(layer, ch));
+  const s = await V.readChunks(d, ch => R.keySetting(layer, ch));
+  S.map[layer] = t.map((type, k) => ({ type, code: c[k], set: s[k] }));
+}
+
+async function loadPerKey() {
+  const d = S.drv;
+  S.act = await V.readChunks(d, R.actuation);
+  S.rel = await V.readChunks(d, R.rtRelease);
+  S.press = await V.readChunks(d, R.rtPress);
+  S.mode = await V.readChunks(d, R.rtMode);
+  S.dead = await V.readChunks(d, R.deadzone);
+  S.sw = await V.readChunks(d, R.switchType);
+}
+
+async function loadSocd() {
+  S.socdP = await V.readChunks(S.drv, R.socdPartner);
+  S.socdM = await V.readChunks(S.drv, R.socdMode);
+}
+
+async function loadLight() {
+  const d = S.drv;
+  S.light = {};
+  for (const s of V.LIGHT_SLOTS) S.light[s.slot] = await d.run(R.lightGet(s.slot));
+  S.bright = await d.run(R.brightnessGet());
+  S.icol = await d.run(R.indicatorGet());
+  S.pcol = await d.run(R.profileColorGet(S.profile));
+  S.dim = await d.run(R.sleepDimGet());
+  S.off = await d.run(R.sleepOffGet());
+}
+
+async function loadAll() {
+  const d = S.drv;
+  S.fail = {};
+  let timeouts = 0;
+  const sec = async (name, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      S.fail[name] = e.message;
+      logLine("er", `${name}: ${e.message}`);
+      if (e.message === "No reply from the keyboard" && ++timeouts >= 2) throw new Error("The keyboard stopped replying");
+    }
+  };
+  await sec("Firmware", async () => { S.fw = await d.run(R.firmware()); });
+  await sec("USB speed", async () => { S.usb = await d.run(R.usbSpeed()); });
+  await sec("Serial", async () => {
+    const a = await d.run(R.serialPart(0)), b = await d.run(R.serialPart(1));
+    const all = [...a.bytes, ...b.bytes].slice(0, b.total || undefined);
+    S.serial = new TextDecoder().decode(Uint8Array.from(all.filter(x => x !== 0)));
+  });
+  await sec("Layout options", async () => { S.opts = await d.run(R.layoutOpts()); });
+  await sec("Profile", async () => { S.profile = await d.run(R.profileGet()); });
+  S.names = [];
+  await sec("Profile names", async () => { for (let p = 0; p < V.PROFILES; p++) S.names.push(await d.run(R.profileName(p))); });
+  S.map = [];
+  await sec("Key map", async () => { for (let l = 0; l < V.LAYERS; l++) await loadKeymap(l); });
+  await sec("Actuation", loadPerKey);
+  await sec("SOCD", loadSocd);
+  await sec("Settings", async () => {
+    S.nkro = await d.run(R.nkro.get());
+    S.locks = await d.run(R.locks.get());
+    S.noOks = await d.run(R.noOks.get());
+    S.tapHold = await d.run(R.tapHoldGet());
+    S.autoCal = await d.run(R.autoCal.get());
+    if (S.info.oneK) S.oneK = await d.run(R.oneK.get());
+  });
+  await sec("Focus keys", async () => { S.focus = await d.run(R.focusGet()); });
+  if (S.info.rgb) await sec("Lighting", loadLight);
+  S.layout = (globalThis.VENOM_LAYOUTS || {})[S.dev.productId] || null;
+  S.keys = S.layout ? V.visibleKeys(S.layout, S.opts || 0) : S.map[0] ? fallbackKeys() : [];
+  remember();
+}
+
+function drawMap(box, o) {
+  const cells = S.keys;
+  if (!cells.length) {
+    box.style.width = "";
+    box.style.height = "";
+    box.replaceChildren(el("div", "note", S.fail["Key map"] ? "The key map could not be read: " + S.fail["Key map"] : "No keys to show."));
+    return;
+  }
+  const maxX = Math.max(...cells.map(k => k.x + k.w));
+  const maxY = Math.max(...cells.map(k => k.y + k.h));
+  const avail = box.parentElement.clientWidth || 640;
+  const u = Math.max(18, Math.min(60, Math.floor(avail / maxX)));
+  box.style.width = Math.ceil(maxX * u) + "px";
+  box.style.height = Math.ceil(maxY * u) + "px";
+  box.replaceChildren(...cells.map(k => {
+    const b = el("button", "kk");
+    b.type = "button";
+    b.style.left = k.x * u + 1 + "px";
+    b.style.top = k.y * u + 1 + "px";
+    b.style.width = k.w * u - 3 + "px";
+    b.style.height = k.h * u - 3 + "px";
+    const lab = o.label(k.key);
+    b.append(el("span", null, lab.text));
+    if (lab.sub != null && u >= 34) b.append(el("small", null, lab.sub));
+    b.title = lab.title || lab.text;
+    if (lab.dim) b.classList.add("dim");
+    if (lab.mark) b.classList.add("mark");
+    b.setAttribute("aria-pressed", String(o.on(k.key)));
+    b.onclick = ev => { if (!busy) o.pick(k.key, ev); };
+    return b;
+  }));
+}
+
+const keyText = (layer, k) => V.describe(S.map[layer] && S.map[layer][k]);
+const multi = (list, k, ev) => (ev.shiftKey || ev.ctrlKey || ev.metaKey) ? (list.includes(k) ? list.filter(x => x !== k) : [...list, k]) : [k];
+const mm = raw => V.toMm(raw, S.info.perMm || 20);
+const fmt = raw => mm(raw).toFixed((S.info.perMm || 20) > 100 ? 3 : 2);
+const profileLabel = p => S.names[p] || `Profile ${p + 1}`;
+
+function renderStats() {
+  $("#headerName").textContent = displayName();
+  applyLook();
+  $("#sProfile").textContent = S.profile != null ? profileLabel(S.profile) : "-";
+  $("#sFw").textContent = DEMO ? "demo" : S.fw != null ? String(S.fw) : "-";
+  $("#sUsb").textContent = S.usb ? S.usb.split(" ")[0] : "-";
+  $("#sNkro").textContent = S.nkro == null ? "-" : S.nkro ? "On" : "Off";
+  $("#lightTab").classList.toggle("hidden", !S.info.rgb);
+}
+
+function renderBasics() {
+  seg($("#profileSeg"), Array.from({ length: V.PROFILES }, (_, p) => [p, profileLabel(p)]), S.profile, p => {
+    if (p === S.profile) return;
+    op("Switch profile", async () => {
+      await S.drv.run(R.profileSet(p));
+      S.profile = await S.drv.run(R.profileGet());
+      S.sel = []; S.advSel = []; S.keySel = null;
+      await loadAll();
+    }, true);
+  }, true);
+  const pn = $("#profileNote");
+  pn.classList.toggle("hidden", !S.fail["Profile names"]);
+  pn.textContent = S.fail["Profile names"] ? `Could not read the names: ${S.fail["Profile names"]}` : "";
+  $("#nkroOn").checked = !!S.nkro;
+  $("#oneKItem").classList.toggle("hidden", !S.info.oneK);
+  $("#oneKOn").checked = !!S.oneK;
+  if (S.tapHold) {
+    $("#thMs").value = String(S.tapHold.ms);
+    $("#thMsOut").textContent = S.tapHold.ms + " ms";
+    $("#holdNext").checked = !!S.tapHold.holdNext;
+  }
+  $("#noOks").checked = !!S.noOks;
+  $("#lockRow").replaceChildren(...LOCKS.map(([bitv, name]) => {
+    const l = el("label", "inline");
+    const i = el("input");
+    i.type = "checkbox";
+    i.className = "sw";
+    i.dataset.write = "";
+    i.checked = !!(S.locks & bitv);
+    i.onchange = () => setting("Lock " + name, R.locks, i.checked ? S.locks | bitv : S.locks & ~bitv, "locks");
+    l.append(i, document.createTextNode(" " + name));
+    return l;
+  }));
+  const bn = $("#basicsNote");
+  bn.classList.toggle("hidden", !S.fail.Settings);
+  bn.textContent = S.fail.Settings ? `Could not read the settings: ${S.fail.Settings}` : "";
+}
+
+function setting(label, pair, value, key) {
+  op(label, async () => {
+    await S.drv.run(pair.set(value));
+    S[key] = await S.drv.run(pair.get());
+  }, true);
+}
+
+function renderKeys() {
+  S.layer = S.layer || 0;
+  seg($("#layerSeg"), [[0, "Main layer"], [1, "Layer 1"], [2, "Layer 2"], [3, "Layer 3"]], S.layer, v => { S.layer = v; S.pending = null; renderKeys(); });
+  drawMap($("#keyMap"), {
+    label: k => { const d = keyText(S.layer, k); return { text: d.label, title: d.title, dim: S.map[S.layer]?.[k]?.type === 1 && S.map[S.layer][k].code <= 1 }; },
+    on: k => S.keySel === k,
+    pick: k => { S.keySel = k; S.pending = null; renderKeys(); },
+  });
+  const k = S.keySel;
+  $("#keyTitle").textContent = k == null ? "No key selected" : `Key ${keyText(0, k).label} on ${S.layer ? "layer " + S.layer : "the main layer"}`;
+  const m = k == null ? null : S.map[S.layer]?.[k];
+  $("#keyCur").replaceChildren();
+  if (m) $("#keyCur").append("Now: ", el("b", null, V.describe(m).title));
+  const groups = V.GROUPS.filter(([n]) => n !== "Mouse" || S.info.mouse);
+  S.group = groups.some(([n]) => n === S.group) ? S.group : groups[0][0];
+  seg($("#groupSeg"), groups.map(([n]) => [n, n]), S.group, v => { S.group = v; renderKeys(); });
+  const items = groups.find(([n]) => n === S.group)[1];
+  $("#picker").replaceChildren(...items.map(([l, t, c, s, tip]) => {
+    const b = el("button", "kc", l);
+    b.type = "button";
+    b.title = tip || l;
+    const p = S.pending;
+    b.setAttribute("aria-pressed", String(!!p && p.type === t && p.code === c && p.set === s));
+    b.onclick = () => { S.pending = { type: t, code: c, set: s }; renderKeys(); };
+    return b;
+  }));
+  $("#keyNew").replaceChildren();
+  if (S.pending) $("#keyNew").append("New: ", el("b", null, V.describe(S.pending).title));
+  applyGate();
+  $("#keyApply").disabled = $("#keyApply").disabled || k == null || !S.pending || (m && m.type === V.KEYTYPE.dks);
+}
+
+$("#keyApply").onclick = () => op("Assign key", async () => {
+  const k = S.keySel, m = S.pending;
+  if (k == null || !m) throw new Error("Pick a key and a code first");
+  await writeKey(S.layer, k, m);
+  S.pending = null;
+}, true);
+
+async function writeKey(layer, k, m) {
+  await S.drv.run(R.keySet(layer, k, m));
+  const ch = k >> 4, i = k & 15;
+  const t = await S.drv.run(R.keyType(layer, ch)), c = await S.drv.run(R.keyCode(layer, ch)), s = await S.drv.run(R.keySetting(layer, ch));
+  S.map[layer][k] = { type: t[i], code: c[i], set: s[i] };
+  if (t[i] !== m.type || c[i] !== m.code || s[i] !== m.set) throw new Error("The keyboard did not keep the new assignment");
+}
+
+function travelFor(keys) {
+  const list = keys.length ? keys : [];
+  return list.reduce((a, k) => Math.min(a, V.switchInfo(S.sw ? S.sw[k] : 0).travel), 4.2);
+}
+
+function renderAct() {
+  S.sel = S.sel || [];
+  drawMap($("#actMap"), {
+    label: k => {
+      const d = keyText(0, k);
+      if (!S.act) return { text: d.label };
+      const rt = S.mode[k];
+      return { text: d.label, sub: `${fmt(S.act[k])}${rt ? " RT" : ""}`, title: `${d.title}: actuation ${fmt(S.act[k])} mm, ${V.RT_MODES[rt] || "mode " + rt}${rt ? `, press ${fmt(S.press[k])} mm, release ${fmt(S.rel[k])} mm` : ""}, deadzone ${fmt(S.dead[k])} mm`, mark: !!rt };
+    },
+    on: k => S.sel.includes(k),
+    pick: (k, ev) => { S.sel = multi(S.sel, k, ev); S.edit = null; renderAct(); },
+  });
+  const n = S.sel.length;
+  $("#actTitle").textContent = n ? (n === 1 ? `Key ${keyText(0, S.sel[0]).label}` : `${n} keys selected`) : "No key selected";
+  if (!n || !S.act) {
+    $("#presetSeg").replaceChildren();
+    $("#rtSeg").replaceChildren();
+    $("#actFields").replaceChildren();
+    $("#actNote").textContent = S.fail.Actuation ? `Could not read actuation: ${S.fail.Actuation}` : "Select keys to see and change their settings. Values are in millimetres.";
+    applyGate();
+    $("#actApply").disabled = true;
+    return;
+  }
+  const first = S.sel[0];
+  if (!S.edit) S.edit = { act: mm(S.act[first]), mode: S.mode[first] > 2 ? 0 : S.mode[first], press: mm(S.press[first]), rel: mm(S.rel[first]), dead: mm(S.dead[first]) };
+  const e = S.edit;
+  const lim = V.limits(S.info, travelFor(S.sel));
+  seg($("#presetSeg"), PRESETS.map(([name], i) => [i, name]), -1, i => {
+    const [, a, p, r] = PRESETS[i];
+    Object.assign(e, { act: a, mode: 1, press: p, rel: r });
+    renderAct();
+  });
+  seg($("#rtSeg"), V.RT_MODES.map((m, i) => [i, m]), e.mode, v => { e.mode = v; renderAct(); });
+  const field = (key, label, range) => {
+    const lo = mm(range[0]), hi = mm(range[1]);
+    const l = el("label", null, label);
+    const i = el("input");
+    i.type = "number";
+    i.className = "num";
+    i.step = String(lim.step);
+    i.min = String(lo);
+    i.max = String(hi);
+    i.value = String(Number(e[key].toFixed(3)));
+    i.setAttribute("aria-label", label);
+    i.oninput = () => { e[key] = Number(i.value); };
+    l.append(i, el("small", null, `${lo} to ${hi.toFixed(2)} mm`));
+    return l;
+  };
+  const f = [field("act", "Actuation point", lim.act)];
+  if (e.mode) f.push(field("press", "Rapid trigger press", lim.rt), field("rel", "Rapid trigger release", lim.rt));
+  f.push(field("dead", "Deadzone", lim.dead));
+  $("#actFields").replaceChildren(...f);
+  $("#actNote").textContent = `Settings from the first selected key are shown. Applying writes every field to all ${n} selected key${n > 1 ? "s" : ""}. Steps are ${lim.step} mm.`;
+  applyGate();
+}
+
+async function inGroups(keys, make) {
+  for (let i = 0; i < keys.length; i += 8) await S.drv.run(make(keys.slice(i, i + 8)));
+}
+
+$("#actApply").onclick = () => op("Write actuation", async () => {
+  const keys = S.sel.slice(), e = S.edit;
+  if (!keys.length || !e) throw new Error("Select keys first");
+  const p = S.info.perMm || 20, lim = V.limits(S.info, travelFor(keys));
+  const raw = (name, v, r) => {
+    const x = V.toRaw(v, p);
+    if (!Number.isFinite(v) || x < r[0] || x > r[1]) throw new Error(`${name} must be from ${mm(r[0])} to ${mm(r[1]).toFixed(2)} mm`);
+    return x;
+  };
+  const a = raw("Actuation point", e.act, lim.act), dz = raw("Deadzone", e.dead, lim.dead);
+  const pr = e.mode ? raw("Press", e.press, lim.rt) : null, rl = e.mode ? raw("Release", e.rel, lim.rt) : null;
+  if (keys.length > 1 && !(await ask("Write to several keys", `Write these settings to ${keys.length} keys?`))) return;
+  await inGroups(keys, g => R.actuationSet(a, g));
+  await inGroups(keys, g => R.rtModeSet(e.mode, g));
+  if (e.mode) {
+    await inGroups(keys, g => R.rtPressSet(pr, g));
+    await inGroups(keys, g => R.rtReleaseSet(rl, g));
+  }
+  await inGroups(keys, g => R.deadzoneSet(dz, g));
+  await loadPerKey();
+  const bad = keys.filter(k => S.act[k] !== a || S.mode[k] !== e.mode || S.dead[k] !== dz || (e.mode && (S.press[k] !== pr || S.rel[k] !== rl)));
+  S.edit = null;
+  if (bad.length) throw new Error(`${bad.length} key${bad.length > 1 ? "s" : ""} read back different values`);
+}, true);
+$("#actAll").onclick = () => { if (S) { S.sel = S.keys.map(k => k.key); S.edit = null; renderAct(); } };
+$("#actNone").onclick = () => { if (S) { S.sel = []; S.edit = null; renderAct(); } };
+
+function switchesFor() {
+  return V.SWITCHES.filter(s => (!s[3] || DEMO || (S.fw || 0) >= s[3]) && (!s[4] || (S.info.swVer || 0) >= s[4]));
+}
+
+function renderSw() {
+  S.swSel = S.swSel || [];
+  drawMap($("#swMap"), {
+    label: k => {
+      const d = keyText(0, k);
+      const s = S.sw ? V.switchInfo(S.sw[k]) : null;
+      return { text: d.label, sub: s ? s.name.replace("Generic ", "") : null, title: s ? `${d.title}: ${s.name}, ${s.travel} mm travel` : d.title };
+    },
+    on: k => S.swSel.includes(k),
+    pick: (k, ev) => { S.swSel = multi(S.swSel, k, ev); renderSw(); },
+  });
+  const n = S.swSel.length;
+  $("#swTitle").textContent = n ? `${n} key${n > 1 ? "s" : ""} selected` : "No key selected";
+  const list = switchesFor();
+  seg($("#swSeg"), list.map(s => [s[0], `${s[1]} (${(s[2] / 10).toFixed(1)} mm)`]), S.swPick, v => { S.swPick = v; renderSw(); });
+  applyGate();
+  $("#swApply").disabled = $("#swApply").disabled || !n || S.swPick == null;
+}
+$("#swAll").onclick = () => { if (S) { S.swSel = S.keys.map(k => k.key); renderSw(); } };
+$("#swNone").onclick = () => { if (S) { S.swSel = []; renderSw(); } };
+$("#swApply").onclick = () => op("Set switch", async () => {
+  const keys = S.swSel.slice(), id = S.swPick;
+  if (!keys.length || id == null) throw new Error("Pick keys and a switch");
+  if (!(await ask("Set switch", `Set ${keys.length} key${keys.length > 1 ? "s" : ""} to ${V.switchInfo(id).name}?`))) return;
+  await inGroups(keys, g => R.switchSet(id, g));
+  S.sw = await V.readChunks(S.drv, R.switchType);
+  if (keys.some(k => S.sw[k] !== id)) throw new Error("Some keys read back a different switch");
+}, true);
+
+const ADV = [["th", "Tap hold"], ["oks", "OKS"], ["socd", "SOCD"]];
+const plainCodes = () => V.GROUPS.filter(([n]) => ["Keys", "Numpad and more", "Media"].includes(n)).flatMap(([, it]) => it.filter(x => x[1] === 1));
+
+function codeSelect(value, on) {
+  const s = el("select", "sel");
+  const seen = new Set();
+  plainCodes().forEach(([l, , c]) => {
+    if (seen.has(c)) return;
+    seen.add(c);
+    const o = el("option", null, l);
+    o.value = String(c);
+    s.append(o);
+  });
+  if (!seen.has(value)) { const o = el("option", null, V.hex4(value)); o.value = String(value); s.prepend(o); }
+  s.value = String(value);
+  s.onchange = () => on(Number(s.value));
+  return s;
+}
+
+function renderAdv() {
+  S.advSel = S.advSel || [];
+  S.advLayer = S.advLayer || 0;
+  seg($("#advLayerSeg"), [[0, "Main layer"], [1, "Layer 1"], [2, "Layer 2"], [3, "Layer 3"]], S.advLayer, v => { S.advLayer = v; S.adv = null; renderAdv(); });
+  const focus = new Set(S.focus ? S.focus.keys : []);
+  drawMap($("#advMap"), {
+    label: k => {
+      const m = S.map[S.advLayer]?.[k], d = keyText(S.advLayer, k);
+      const socd = S.socdM && S.socdM[k] ? "SOCD" : null;
+      return { text: d.label, sub: socd || (focus.has(k) ? "focus" : null), title: d.title + (socd ? `, SOCD with ${keyText(0, S.socdP[k]).label}` : ""), mark: !!socd || (m && [2, 4, 10].includes(m.type)) };
+    },
+    on: k => S.advSel.includes(k),
+    pick: (k, ev) => { S.advSel = multi(S.advSel, k, ev); S.adv = null; renderAdv(); },
+  });
+  const sel = S.advSel, k = sel[0];
+  $("#advTitle").textContent = !sel.length ? "No key selected" : sel.length === 1 ? `Key ${keyText(0, k).label}` : `${sel.length} keys selected`;
+  const m = k == null ? null : S.map[S.advLayer]?.[k];
+  $("#advCur").replaceChildren();
+  if (m) {
+    $("#advCur").append("Now: ", el("b", null, V.describe(m).title));
+    if (S.socdM && S.socdM[k]) $("#advCur").append(`  SOCD with ${keyText(0, S.socdP[k]).label}, ${V.SOCD_MODES.find(x => x[0] === V.socdChoice(S.socdM[k], S.socdM[S.socdP[k]]))?.[1] || "other mode"}`);
+  }
+  if (!S.adv && m) {
+    const kind = m.type === 2 ? "th" : m.type === 4 ? "oks" : S.socdM && S.socdM[k] ? "socd" : sel.length === 2 ? "socd" : "th";
+    const base = m.type === 1 ? m.code : m.code || 4;
+    S.adv = { kind, a: [2, 4].includes(m.type) ? m.code : base, b: [2, 4].includes(m.type) ? m.set : 225, socd: S.socdM && S.socdM[k] ? V.socdChoice(S.socdM[k], S.socdM[S.socdP[k]]) : "last", bottom: !!(S.socdM && S.socdM[k] & 0xc0) };
+  }
+  const a = S.adv;
+  const box = $("#advFields");
+  if (!a) {
+    $("#advMode").replaceChildren();
+    box.replaceChildren();
+  } else {
+    seg($("#advMode"), ADV, a.kind, v => { a.kind = v; renderAdv(); });
+    const f = el("div", "fields");
+    const lab = (t, n) => { const l = el("label", null, t); l.append(n); return l; };
+    if (a.kind === "th") f.append(lab("Tap sends", codeSelect(a.a, v => { a.a = v; })), lab("Hold sends", codeSelect(a.b, v => { a.b = v; })));
+    else if (a.kind === "oks") f.append(lab("Press sends", codeSelect(a.a, v => { a.a = v; })), lab("On release, tap", codeSelect(a.b, v => { a.b = v; })));
+    else {
+      const s = el("select", "sel");
+      V.SOCD_MODES.filter(x => x[0] !== "off").forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); });
+      s.value = a.socd === "off" || a.socd === "other" ? "last" : a.socd;
+      s.onchange = () => { a.socd = s.value; };
+      const c = el("input");
+      c.type = "checkbox";
+      c.className = "sw";
+      c.checked = a.bottom;
+      c.onchange = () => { a.bottom = c.checked; };
+      const l2 = el("label", "inline");
+      l2.append(c, document.createTextNode(" Register both when bottomed out"));
+      f.append(lab("Mode", s), l2);
+      f.append(el("small", null, sel.length === 2 ? `First key ${keyText(0, sel[0]).label}, second key ${keyText(0, sel[1]).label}.` : "Shift or Ctrl click exactly two keys."));
+    }
+    box.replaceChildren(f);
+  }
+  $("#focusOn").checked = !!(S.focus && S.focus.on);
+  $("#focusCur").textContent = S.focus ? (S.focus.keys.length ? "Focus keys: " + S.focus.keys.map(x => keyText(0, x).label).join(", ") : "No focus keys set.") : "Not read.";
+  applyGate();
+  if (!a) { $("#advApply").disabled = true; $("#advClear").disabled = true; }
+  if (a && a.kind === "socd" && sel.length !== 2) $("#advApply").disabled = true;
+  if (m && m.type === V.KEYTYPE.dks) { $("#advApply").disabled = true; $("#advClear").disabled = true; }
+  $("#focusApply").disabled = $("#focusApply").disabled || sel.length > 10;
+}
+
+$("#advApply").onclick = () => op("Advanced key", async () => {
+  const a = S.adv, sel = S.advSel.slice();
+  if (!a || !sel.length) throw new Error("Select a key first");
+  if (a.kind === "socd") {
+    if (sel.length !== 2) throw new Error("SOCD needs exactly two keys");
+    for (const q of V.socdFrames(sel[0], sel[1], a.socd, a.bottom)) await S.drv.run(q);
+    await loadSocd();
+  } else {
+    const type = a.kind === "th" ? V.KEYTYPE.tapHold : V.KEYTYPE.oks;
+    await writeKey(S.advLayer, sel[0], { type, code: a.a, set: a.b });
+  }
+  S.adv = null;
+}, true);
+
+$("#advClear").onclick = () => op("Remove advanced key", async () => {
+  const sel = S.advSel.slice(), k = sel[0];
+  if (k == null) throw new Error("Select a key first");
+  if (S.socdM && S.socdM[k]) {
+    const other = S.socdP[k];
+    for (const q of V.socdFrames(k, other === k ? (k ? 0 : 1) : other, "off", false)) await S.drv.run(q);
+    await loadSocd();
+  }
+  const m = S.map[S.advLayer][k];
+  if (m && [2, 4].includes(m.type)) await writeKey(S.advLayer, k, { type: 1, code: m.code, set: 0 });
+  S.adv = null;
+}, true);
+
+$("#focusOn").onchange = e => op("Focus keys", async () => {
+  await S.drv.run(R.focusOnSet(e.target.checked));
+  S.focus = await S.drv.run(R.focusGet());
+}, true);
+$("#focusApply").onclick = () => op("Set focus keys", async () => {
+  const keys = S.advSel.slice().sort((x, y) => x - y);
+  if (keys.length > 10) throw new Error("Pick up to 10 keys");
+  await S.drv.run(R.focusKeysSet(keys));
+  S.focus = await S.drv.run(R.focusGet());
+}, true);
+
+function renderLight() {
+  const note = $("#lightNote");
+  note.classList.toggle("hidden", !S.fail.Lighting);
+  note.textContent = S.fail.Lighting ? `Could not read lighting: ${S.fail.Lighting}` : "";
+  if (!S.info.rgb || !S.light) return;
+  S.slot = S.slot == null ? 2 : S.slot;
+  const def = V.LIGHT_SLOTS.find(s => s.slot === S.slot);
+  seg($("#slotSeg"), V.LIGHT_SLOTS.map(s => [s.slot, s.name]), S.slot, v => { S.slot = v; S.ledit = null; renderLight(); });
+  if (!S.ledit || S.ledit.slot !== S.slot) S.ledit = { slot: S.slot, ...S.light[S.slot], color: S.light[S.slot].color.slice() };
+  const L = S.ledit;
+  const effects = def.list.map(id => [id, def.table[id][0]]);
+  if (!def.list.includes(L.effect)) effects.unshift([L.effect, `Effect ${L.effect}`]);
+  seg($("#effectSeg"), effects, L.effect, v => { L.effect = v; renderLight(); }, true);
+  const caps = (def.table[L.effect] || ["", ""])[1];
+  $("#lbRow").classList.toggle("hidden", !caps.includes("b"));
+  $("#lsRow").classList.toggle("hidden", !caps.includes("s"));
+  $("#ldRow").classList.toggle("hidden", !caps.includes("d"));
+  $("#lrRow").classList.toggle("hidden", !caps.includes("r"));
+  $("#lcRow").classList.toggle("hidden", !caps.includes("c"));
+  $("#lb").value = String(L.brightness); $("#lbOut").textContent = String(L.brightness);
+  $("#ls").value = String(L.speed); $("#lsOut").textContent = String(L.speed);
+  $("#ld").checked = !!L.direction;
+  $("#lr").checked = !!L.custom;
+  $("#lc").value = toHex(L.color);
+  $("#gb").value = String(S.bright ?? 0); $("#gbOut").textContent = String(S.bright ?? "-");
+  if (S.pcol) $("#pcol").value = toHex(S.pcol);
+  if (S.icol) $("#icol").value = toHex(S.icol);
+  const fill = (sel, v) => { sel.replaceChildren(...MINUTES.map(([m, t]) => { const o = el("option", null, t); o.value = String(m); return o; })); sel.value = String(v ?? 0); };
+  fill($("#dimSel"), S.dim);
+  fill($("#offSel"), S.off);
+  applyGate();
+}
+
+$("#lb").oninput = e => { if (S && S.ledit) { S.ledit.brightness = Number(e.target.value); $("#lbOut").textContent = e.target.value; } };
+$("#ls").oninput = e => { if (S && S.ledit) { S.ledit.speed = Number(e.target.value); $("#lsOut").textContent = e.target.value; } };
+$("#ld").onchange = e => { if (S && S.ledit) S.ledit.direction = e.target.checked ? 1 : 0; };
+$("#lr").onchange = e => { if (S && S.ledit) S.ledit.custom = e.target.checked ? 1 : 0; };
+$("#lc").oninput = e => { if (S && S.ledit) S.ledit.color = fromHex(e.target.value); };
+$("#lightApply").onclick = () => op("Save effect", async () => {
+  const L = S.ledit;
+  await S.drv.run(R.lightSet(L.slot, L));
+  S.light[L.slot] = await S.drv.run(R.lightGet(L.slot));
+  S.ledit = null;
+}, true);
+$("#gb").oninput = e => { $("#gbOut").textContent = e.target.value; };
+$("#gb").onchange = e => op("Brightness", async () => {
+  await S.drv.run(R.brightnessSet(Number(e.target.value)));
+  S.bright = await S.drv.run(R.brightnessGet());
+}, true);
+$("#pcol").onchange = e => op("Profile colour", async () => {
+  await S.drv.run(R.profileColorSet(S.profile, fromHex(e.target.value)));
+  S.pcol = await S.drv.run(R.profileColorGet(S.profile));
+}, true);
+$("#icol").onchange = e => op("Indicator colour", async () => {
+  await S.drv.run(R.indicatorSet(fromHex(e.target.value)));
+  S.icol = await S.drv.run(R.indicatorGet());
+}, true);
+$("#dimSel").onchange = e => op("Lighting dim time", async () => {
+  await S.drv.run(R.sleepDimSet(Number(e.target.value)));
+  S.dim = await S.drv.run(R.sleepDimGet());
+}, true);
+$("#offSel").onchange = e => op("Lighting off time", async () => {
+  await S.drv.run(R.sleepOffSet(Number(e.target.value)));
+  S.off = await S.drv.run(R.sleepOffGet());
+}, true);
+
+function renderDevice() {
+  const col = S.dev.collections.find(c => c.usagePage === V.PAGE && c.usage === V.USAGE);
+  const i = S.info;
+  const rows = [
+    ["Name", displayName()],
+    ["Model", S.layout ? S.layout.name : "Unknown layout, keys shown as a grid"],
+    ["USB ID", DEMO ? "simulated" : `${S.dev.vendorId.toString(16).padStart(4, "0")}:${S.dev.productId.toString(16).padStart(4, "0")}`],
+    ["Interface", col ? `usage page ${V.hex4(col.usagePage)}, usage ${V.hex4(col.usage)}` : "-"],
+    ["Firmware", S.fw != null ? String(S.fw) : "-"],
+    ["Serial", S.serial || "-"],
+    ["USB speed", S.usb || "-"],
+    ["Travel resolution", `${i.perMm} steps per mm`],
+    ["Active profile", S.profile != null ? profileLabel(S.profile) : "-"],
+    ["Lighting", i.rgb ? "RGB" : "none reported"],
+  ];
+  $("#kv").replaceChildren(...rows.map(([a, b]) => {
+    const tr = el("tr");
+    tr.append(el("td", null, a), el("td", null, b));
+    return tr;
+  }));
+  $("#autoCal").checked = !!S.autoCal;
+  const m = [
+    ["Macros", "Recording and editing macros. Keys can still be set to play a macro from the Remap tab."],
+    ["DKS and modifier combos", "Shown on the key, but made and edited in the Venom driver."],
+    ["Controller mode", "XInput gamepad mapping and its options."],
+    ["Per key colours", "The colours used by the Custom colour lighting effect."],
+    ["Layout options and profile linking", "7U, split backspace and copying the remap from profile 1."],
+    ["Import and export", "The Venom profile JSON files."],
+    ["Live key depth and manual calibration", "The Debug tab of the Venom driver."],
+    ["Firmware update", "Left out on purpose. A bad flash can brick the board."],
+  ];
+  $("#missing").replaceChildren(...m.map(([a, b]) => { const li = el("li"); li.append(el("b", null, a), document.createTextNode(": " + b)); return li; }));
+}
+
+function render() {
+  if (!S) return;
+  renderStats();
+  renderBasics();
+  renderKeys();
+  renderAct();
+  renderSw();
+  renderAdv();
+  renderLight();
+  renderDevice();
+  applyGate();
+  if (!S.info.rgb && !$("#light").classList.contains("hidden")) showTab("basics");
+}
+
+function showTab(name) {
+  document.querySelectorAll("[data-tab]").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.tab === name));
+    b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  });
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("hidden", p.id !== name));
+  if (S) render();
+}
+document.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+
+function onEvent(r) {
+  if (!S || busy) return;
+  if (r[0] === 0x30 || r[0] === 0x40 || r[0] === 0x50) {
+    logLine("rx", "The keyboard changed profile");
+    op("Reload", loadAll);
+  }
+}
+
+async function attach(dev) {
+  const drv = new V.Driver(dev, { onLog: frameLog, onEvent: e => onEvent(e), timeout: DEMO ? 300 : 2000 });
+  await drv.open();
+  try {
+    const info = await drv.run(R.info());
+    S = { drv, dev, info, fail: {}, map: [], names: [], keys: [], layer: 0, sel: [], swSel: [], advSel: [] };
+    await loadAll();
+  } catch (e) {
+    S = null;
+    try { await drv.close(); } catch {}
+    throw e;
+  }
+  $("#allow").checked = false;
+  $("#hero").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  $("#disconnect").classList.remove("hidden");
+  $("#connect").classList.add("hidden");
+  $("#status").className = "status";
+  $("#status").replaceChildren(el("b", null, DEMO ? "Demo" : "Connected"), document.createTextNode(DEMO ? " / simulated" : ""));
+  $("#demoBar").classList.toggle("hidden", !DEMO);
+  render();
+}
+
+function detach() {
+  if (S) {
+    const d = S.drv;
+    S = null;
+    d.close().catch(() => {});
+  }
+  $("#app").classList.add("hidden");
+  $("#hero").classList.remove("hidden");
+  $("#disconnect").classList.add("hidden");
+  $("#connect").classList.remove("hidden");
+  $("#status").className = "status off";
+  $("#status").textContent = "Not connected";
+  $("#headerName").textContent = "Venom keyboard";
+  $("#demoBar").classList.add("hidden");
+}
+
+async function connectDevice(dev) {
+  busy = true;
+  document.body.classList.add("busy");
+  try {
+    await attach(dev);
+    notice("");
+  } catch (e) {
+    notice(`Could not connect: ${e.message}`);
+    logLine("er", `connect failed: ${e.message}`);
+  } finally {
+    busy = false;
+    document.body.classList.remove("busy");
+  }
+}
+
+async function connect() {
+  if (DEMO) { location.href = "../index.html"; return; }
+  if (!navigator.hid) { notice("This browser cannot talk to USB devices. Use Chrome, Edge or Opera on a computer."); return; }
+  try {
+    const got = await navigator.hid.requestDevice({ filters: V.FILTERS });
+    const dev = V.pickCommand(got);
+    if (!dev) { notice("No Venom command interface was found on that device."); return; }
+    if (S) detach();
+    await connectDevice(dev);
+  } catch (e) {
+    notice(e.message || "Could not connect");
+  }
+}
+
+$("#connect").onclick = connect;
+$("#connectHero").onclick = connect;
+$("#disconnect").onclick = () => detach();
+$("#refresh").onclick = () => op("Refresh", loadAll);
+$("#allow").onchange = e => {
+  if (S) S.drv.writes = e.target.checked;
+  applyGate();
+  if (S) render();
+};
+$("#renameBtn").onclick = () => op("Rename profile", async () => {
+  const text = $("#renameText").value.trim();
+  await S.drv.run(R.profileRename(S.profile, text));
+  const back = await S.drv.run(R.profileName(S.profile));
+  if (back !== text) throw new Error(`The keyboard stored "${back}" instead of "${text}"`);
+  S.names[S.profile] = back;
+  $("#renameText").value = "";
+}, true);
+$("#nkroOn").onchange = e => setting("NKRO", R.nkro, e.target.checked ? 1 : 0, "nkro");
+$("#oneKOn").onchange = e => setting("1000 Hz mode", R.oneK, e.target.checked ? 1 : 0, "oneK");
+$("#noOks").onchange = e => setting("Disable OKS", R.noOks, e.target.checked ? 1 : 0, "noOks");
+$("#autoCal").onchange = e => setting("Auto calibration", R.autoCal, e.target.checked ? 1 : 0, "autoCal");
+$("#thMs").oninput = e => { $("#thMsOut").textContent = e.target.value + " ms"; };
+$("#thMs").onchange = e => op("Tap hold duration", async () => {
+  await S.drv.run(R.tapHoldMsSet(Number(e.target.value)));
+  S.tapHold = await S.drv.run(R.tapHoldGet());
+}, true);
+$("#holdNext").onchange = e => op("Hold after the next key", async () => {
+  await S.drv.run(R.holdNextSet(e.target.checked));
+  S.tapHold = await S.drv.run(R.tapHoldGet());
+}, true);
+$("#recal").onclick = () => op("Reset calibration", async () => {
+  if (!(await ask("Reset calibration", "Clear the stored calibration? Press every key fully once afterwards."))) return;
+  await S.drv.run(R.recalibrate());
+}, true);
+$("#reset").onclick = () => op("Factory reset", async () => {
+  if (!(await ask("Factory reset", "Reset every profile and setting on the keyboard to the factory defaults? This cannot be undone."))) return;
+  await S.drv.run(R.factoryReset());
+  toast("Reset sent. The keyboard may reconnect.");
+}, true);
+$("#aliasSave").onclick = () => saveLook({ alias: $("#aliasIn").value.trim().slice(0, 40) });
+$("#picPick").onclick = () => $("#picFile").click();
+$("#picFile").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try { saveLook({ pic: await shrink(f) }); } catch { toast("Could not read that image", true); }
+};
+$("#lookReset").onclick = () => saveLook({ alias: "", pic: null });
+$("#logClear").onclick = () => { $("#log").replaceChildren(); };
+$("#logCopy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText([...$("#log").children].map(r => r.textContent).join("\n"));
+    toast("Log copied");
+  } catch { toast("Could not copy the log", true); }
+};
+if (navigator.hid) navigator.hid.addEventListener("disconnect", e => {
+  if (S && e.device === S.dev) {
+    detach();
+    notice("The keyboard was unplugged. Reconnect to continue.");
+  }
+});
+addEventListener("resize", () => { if (S && !busy) render(); });
+
+async function start() {
+  try {
+    if (DEMO) {
+      await connectDevice(new V.DemoDevice());
+    } else if (IS_MOBILE || !navigator.hid) {
+      $("#connect").classList.add("hidden");
+      $("#connectHero").classList.add("hidden");
+      notice(IS_MOBILE ? "Phones and tablets cannot talk to USB devices from a web page. Open this page on a computer, in Chrome, Edge or Opera." : "This browser cannot talk to USB devices. Open this page in Chrome, Edge or Opera.");
+    } else {
+      const found = (await navigator.hid.getDevices()).filter(V.hasCollection);
+      const want = QS.get("d");
+      const pick = want ? found.filter(d => devId(d) === want.toLowerCase()) : found.length === 1 ? found : [];
+      const dev = V.pickCommand(pick);
+      if (dev) await connectDevice(dev);
+    }
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    document.documentElement.classList.remove("starting");
+  }
+}
+start();
+</script>
+</body>
+</html>
