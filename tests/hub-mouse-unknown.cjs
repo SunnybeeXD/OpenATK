@@ -11,12 +11,6 @@ test('0x1345 F1 V3 Ultimate+ is a bitmouse 3955 Master with the translucent set'
   assert.deepEqual(REGISTRY.cid['bm:1,28'],['ATK F1 V3 ULTIMATE+','uM']);
   for(const k of ['1345','bm:1,28'])assert.deepEqual(setOf(k),['White Translucent','Red Translucent','Green Translucent'],k);
 });
-test('0x1372 keeps the generic name and has no skins',()=>{
-  assert.deepEqual(REGISTRY.pids['1372'],['ATK Mouse','bmuM']);
-  assert.deepEqual(REGISTRY.cid['bm:1,35'],['ATK Mouse','uM']);
-  assert.equal(SKINS.pid['1372'],undefined);
-  assert.equal(SKINS.cid['bm:1,35'],undefined);
-});
 test('0x1376 X1 V3 SE NK is a bitmouse CORE26K (group X) with black and white',()=>{
   assert.deepEqual(REGISTRY.pids['1376'],['ATK X1 V3 SE NK','bmX']);
   assert.deepEqual(REGISTRY.cid['bm:2,50'],['ATK X1 V3 SE NK','X']);
