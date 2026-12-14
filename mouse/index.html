@@ -624,6 +624,7 @@ const offToBm = v => { v = offClamp(v); return v >= 0 ? v : 101 + Math.round((-v
 const offFromBm = p => p <= 100 ? p : Math.max(-OFFSET_LIMIT, -1 - Math.round((p - 101) * 99 / 100));
 const BM_FEATURE_OFFSET_V2 = 4;
 const CX_OFFSET_PIDS = new Set([0x12f7, 0x1363]);
+const CX_NO_ADVANCED_PIDS = new Set([0x1340, 0x1341]);
 
 /* Dynamic DPI curve. Modes 0..3 = Classic, Natural, Jump, Custom; five points
    of [speed in counts/ms, DPI multiplier]. The vendor only offers it on PAW3955
@@ -1503,7 +1504,7 @@ class CompxDriver {
       throw new Error('Competitive Max is not available on this mouse/firmware');
     return this.patchSensor(4, raw);
   }
-  dynSupported(){ return this.is3955; }
+  dynSupported(){ return this.is3955 && !CX_NO_ADVANCED_PIDS.has(this.device.productId); }
   /* 0x1B30: [on, ~, mode, ~]; 0x1B34 + 4i: [ratio lo, ratio hi, speed, 85-sum] */
   async readDyn(){
     const v = await this.read(CX_ADDR.dynSens, 4);
@@ -1531,7 +1532,7 @@ class CompxDriver {
     }
   }
   async readOffsetV1(){
-    if (CX_OFFSET_PIDS.has(this.device.productId)) throw new Error('v2 mouse');
+    if (CX_OFFSET_PIDS.has(this.device.productId) || CX_NO_ADVANCED_PIDS.has(this.device.productId)) throw new Error('no v1 offset');
     const v = await this.read(CX_ADDR.sensorCenter, 4);
     const on = v.u8(0), p = v.u8(2);
     if (((on + v.u8(1)) & 0xFF) !== 85 || ((p + v.u8(3)) & 0xFF) !== 85 || p > 200) throw new Error('bad offset');
