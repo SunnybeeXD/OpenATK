@@ -700,6 +700,26 @@
   "date": "2026-05-25"
  },
  {
+  "name": "ATK F1 V3 LEVIATAN +",
+  "vid": "373b",
+  "pid": "129d",
+  "mark": "f1",
+  "version": "5.20",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/e9c5debbd91a03e2f651267bee33dbce.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-15"
+ },
+ {
+  "name": "ATK F1 V3 PIKACHU Edition",
+  "vid": "373b",
+  "pid": "132a",
+  "mark": "f1",
+  "version": "2.02",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/6c5e197df14cedc1744b3d753e3d4c72.bin",
+  "notes": "1. Improved wireless connection\n2. Fixed known issues",
+  "date": "2026-12-10"
+ },
+ {
   "name": "ATK F1 V3 ULTIMATE",
   "vid": "373b",
   "pid": "1344",
@@ -714,10 +734,30 @@
   "vid": "373b",
   "pid": "12a7",
   "mark": "f1",
+  "version": "2.02",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/fc3962340857af36c668033d2db235b6.bin",
+  "notes": "1. Improved wireless connection\n2. Fixed known issues",
+  "date": "2026-12-10"
+ },
+ {
+  "name": "ATK F1 V3 ULTIMATE +",
+  "vid": "373b",
+  "pid": "12a7",
+  "mark": "f1",
   "version": "1.21",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/8741b2e9bf387b3ea614b1786a2fbcfa.bin",
   "notes": "Initial firmware",
   "date": "2026-07-16"
+ },
+ {
+  "name": "ATK F1 V3 ULTIMATE +",
+  "vid": "373b",
+  "pid": "12a9",
+  "mark": "f1",
+  "version": "2.02",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/9fb5a8fee3b150bef0bc6d8289f026f1.bin",
+  "notes": "1. Improved wireless connection\n2. Fixed known issues",
+  "date": "2026-12-10"
  },
  {
   "name": "ATK F1 V3 ULTIMATE+",
@@ -884,6 +924,16 @@
   "vid": "373b",
   "pid": "1312",
   "mark": "phantom",
+  "version": "1.1.8",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/afa1899a87c82f9931b97fc1ed9e69df.bin",
+  "notes": "1. Optimize wireless connection quality and reduce wireless latency\n2. Optimize mouse tracking for smoother movement\n3. Support for independent selection of 13K/20K frame locking",
+  "date": "2026-12-07"
+ },
+ {
+  "name": "ATK PHANTOM ULTIMATE",
+  "vid": "373b",
+  "pid": "1312",
+  "mark": "phantom",
   "version": "1.1.6",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/244206a850b9fe2c91234ac8302b74e6.bin",
   "notes": "Signal stability upgrade: Enhance anti-interference ability and optimize signal performance in complex electromagnetic environments\nKey response optimization: further reduce key delay, click feedback more crisp, and operation more responsive\nImproved battery life performance: optimized power consumption strategy, effectively extending the duration of a single charge, and providing more enjoyable gaming experience\nFix known issues\nAttention: The firmware receiver firmware version needs to be upgraded to v3.1.5 or above for use!!!",
@@ -898,6 +948,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/c1787016de0ce0b6b30248c80283aac7.bin",
   "notes": "Initial Firmware",
   "date": "2026-08-14"
+ },
+ {
+  "name": "ATK PHANTOM ULTIMATE",
+  "vid": "373b",
+  "pid": "137e",
+  "mark": "phantom",
+  "version": "1.1.8",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/0e726ccdae635b72df166836974d4719.bin",
+  "notes": "1. Optimize wireless connection quality and reduce wireless latency\n2. Optimize mouse tracking for smoother movement\n3. Support for independent selection of 13K/20K frame locking",
+  "date": "2026-12-11"
  },
  {
   "name": "ATK RS6",
@@ -1578,6 +1638,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/f14a586f0a4dc6995681d0b5446afde4.bin",
   "notes": "June update #1:\n\n1. Updated the competitive firmware MAX (20000 fps or higher)",
   "date": "2025-06-06"
+ },
+ {
+  "name": "ATK ZERO",
+  "vid": "373b",
+  "pid": "1154",
+  "mark": "zero",
+  "version": "3.1.0",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/71d0a7a319fe8fcc272fa9fa324020c4.bin",
+  "notes": "1. Optimize wireless connection for more stable mouse usage\n2. Fix known issues and optimize user experience\nAttention: Please update the receiver firmware synchronously and re pair before use!!!",
+  "date": "2026-12-07"
  },
  {
   "name": "ATK ZERO",
@@ -2274,6 +2344,16 @@
   "vid": "373b",
   "pid": "1155",
   "mark": "dongle",
+  "version": "3.1.7",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/0d4b2dca0a289793b1d74f96ce8fb28b.bin",
+  "notes": "1. Optimize wireless connection for more stable mouse usage\n2. Fix known issues and optimize user experience\nAttention: Please update the receiver firmware synchronously and re pair before use!!!",
+  "date": "2026-12-07"
+ },
+ {
+  "name": "Wireless mouse 8k dongle-L1",
+  "vid": "373b",
+  "pid": "1155",
+  "mark": "dongle",
   "version": "3.0.2",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/252a4cc459d8ac5c85e612301be355cd.bin",
   "notes": "Fixed known issues",
@@ -2288,6 +2368,26 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/16231c658b2a4050993295c1e79b717f.bin",
   "notes": "1. Reduced wireless wake-up delay\n2. Fixed some known issues",
   "date": "2026-03-06"
+ },
+ {
+  "name": "Wireless mouse 8k dongle-M",
+  "vid": "373b",
+  "pid": "1303",
+  "mark": "dongle",
+  "version": "1.00",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/83a1be9c4c95bd2222bac6029a26395d.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-11"
+ },
+ {
+  "name": "Wireless mouse 8k dongle-M1",
+  "vid": "373b",
+  "pid": "12f5",
+  "mark": "dongle",
+  "version": "3.1.7",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/5747a1f3e720421d7ebc7680597f933a.bin",
+  "notes": "1. Optimize wireless connection quality and improve mouse stability\n2. Optimize the mouse following experience for smoother movement",
+  "date": "2026-12-07"
  },
  {
   "name": "Wireless mouse 8k dongle-M1",
@@ -2330,6 +2430,16 @@
   "date": "2026-08-20"
  },
  {
+  "name": "Wireless mouse 8k dongle-M2",
+  "vid": "373b",
+  "pid": "1346",
+  "mark": "dongle",
+  "version": "3.1.6",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/22768081d20308c79f929a0f054ab183.bin",
+  "notes": "Optimize connection response and enhance mouse usage stability",
+  "date": "2026-12-07"
+ },
+ {
   "name": "Wireless mouse 8k NANO dongle-L",
   "vid": "373b",
   "pid": "11fd",
@@ -2368,6 +2478,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/e1ddf2bd743f0f211f26f3297b92a01d.bin",
   "notes": "October update #1, firmware 3.00:\n\n1. Improved interference resistance\n\nNote: because the device's low-level firmware was optimized, the matching mouse firmware must also be updated to V3.00 or later.",
   "date": "2025-11-06"
+ },
+ {
+  "name": "Wireless mouse 8k NANO dongle-M1",
+  "vid": "373b",
+  "pid": "12cd",
+  "mark": "dongle",
+  "version": "3.1.7",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/2d9ecc9b59d3445e20fba89a43ded714.bin",
+  "notes": "1. Optimize wireless connection quality to enhance mouse usage stability\n2. Improve mouse lag-free experience for smoother movement",
+  "date": "2026-12-07"
  },
  {
   "name": "Wireless mouse 8k NANO dongle-M1",
