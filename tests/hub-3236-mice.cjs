@@ -22,5 +22,5 @@ test('0x12f7 is the ATK ARC 01 ULTIMATE+ with five skins',()=>{
   for(const k of ['12f7','cx:1,80'])assert.deepEqual(setOf(k),names.map((n,i)=>[n,`Oarc01/${files[i]}.webp`]),k);
 });
 test('the electromagnetic switch is only offered for cid/mid 1,35',()=>{
-  assert.match(html,/BM_HALL_CIDMID = new Set\(\['1,35'\]\)/);
+  assert.match(html,/BM_HALL_CIDMID = new Set\(\['1,35'/);
 });

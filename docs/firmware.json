@@ -770,6 +770,16 @@
   "date": "2026-11-24"
  },
  {
+  "name": "ATK F1 V3 ULTRA MAX",
+  "vid": "373b",
+  "pid": "1307",
+  "mark": "f1",
+  "version": "1.1.8",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/6dcda010a388d471ebf405a60ff3d555.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-17"
+ },
+ {
   "name": "ATK Ghost EXTREME",
   "vid": "373b",
   "pid": "120d",
@@ -918,6 +928,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/c064cf8594c8563dec456ddba4657714.bin",
   "notes": "Initial firmware",
   "date": "2026-09-08"
+ },
+ {
+  "name": "ATK PHANTOM ULTIMATE",
+  "vid": "373b",
+  "pid": "1312",
+  "mark": "phantom",
+  "version": "1.1.9",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/3ed65cf8e60de6cbfa014753601ed9d2.bin",
+  "notes": "1. Optimize wireless latency and power consumption performance\n2. Launch the Absolute Shark Sync BETA function\n \nAttention: The Absolute Shark Sync BETA feature currently only supports GEM 8K receivers, and the receiver version needs to be updated to v3.1.9",
+  "date": "2026-12-17"
  },
  {
   "name": "ATK PHANTOM ULTIMATE",
@@ -1762,12 +1782,12 @@
  {
   "name": "Mouse",
   "vid": "373b",
-  "pid": "135e",
-  "mark": "v3",
-  "version": "1.0.22",
-  "file": "https://bpcdn.atkgear.com/hub-cloud/file/00731ad030a01e4d0e4213f61c264e08.bin",
-  "notes": "Initial Firmware",
-  "date": "2026-11-06"
+  "pid": "1325",
+  "mark": "x1",
+  "version": "1.1.8",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/e7398ebe5cd9386ef8036fb55d926f5f.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-17"
  },
  {
   "name": "NK mouse 8K NANO dongle",
@@ -2170,6 +2190,16 @@
   "date": "2026-08-06"
  },
  {
+  "name": "VXE V3 Pro NK",
+  "vid": "373b",
+  "pid": "135e",
+  "mark": "v3",
+  "version": "1.0.22",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/00731ad030a01e4d0e4213f61c264e08.bin",
+  "notes": "Initial Firmware",
+  "date": "2026-11-06"
+ },
+ {
   "name": "VXE V3 Pro Silent NK ",
   "vid": "373b",
   "pid": "1367",
@@ -2384,10 +2414,20 @@
   "vid": "373b",
   "pid": "12f5",
   "mark": "dongle",
-  "version": "3.1.7",
-  "file": "https://bpcdn.atkgear.com/hub-cloud/file/5747a1f3e720421d7ebc7680597f933a.bin",
-  "notes": "1. Optimize wireless connection quality and improve mouse stability\n2. Optimize the mouse following experience for smoother movement",
-  "date": "2026-12-07"
+  "version": "3.1.9",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/e3c16b26fefa57390b03efb5a6275bf2.bin",
+  "notes": "1. Optimize wireless latency and power consumption performance\n2. Launch the Absolute Shark Sync BETA function\n \nAttention: The mouse version of the Absolute Shark Sync BETA function needs to be updated to v1.1.9",
+  "date": "2026-12-17"
+ },
+ {
+  "name": "Wireless mouse 8k dongle-M1",
+  "vid": "373b",
+  "pid": "12f5",
+  "mark": "dongle",
+  "version": "3.1.8",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/bb332a119a0a591d0c3d8cdcb448df59.bin",
+  "notes": "1. Improve wireless connection stability\n2. Fix known issues",
+  "date": "2026-12-16"
  },
  {
   "name": "Wireless mouse 8k dongle-M1",
