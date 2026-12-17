@@ -150,6 +150,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
           battery life. Some firmware refuses them; if a choice snaps back, your mouse doesn&rsquo;t
           support it.</div>
         <div class="seg" id="segSensorMode"></div>
+        <div class="d hidden" id="shardDesc" style="margin-top:8px">In this mode, the mouse sensor uses frame sync to keep tracking responsive while keeping power consumption low.</div>
       </div>
 
       <div class="item" id="angleItem">
@@ -478,6 +479,7 @@ const DEMO = (() => {
 const DEMO_V1 = new URLSearchParams(location.search).get('demo') === 'v1';
 const DEMO_FLUX9 = ['flux9','flux9ex'].includes(new URLSearchParams(location.search).get('demo'));
 const DEMO_EX = new URLSearchParams(location.search).get('demo') === 'flux9ex';
+const DEMO_SHARD = new URLSearchParams(location.search).get('demo') === 'shard';
 const store = (() => {
   if (!DEMO){ try { return localStorage; } catch {} }
   const mem = new Map();
@@ -511,6 +513,7 @@ const SLEEP = [[30, '30 sec'], [60, '1 min'], [120, '2 min'], [180, '3 min'],
    These match BITMOUSE's wire enum. COMPX translates them at the driver boundary:
    Basic / Competitive / Competitive Max are stored as 0 / 1 / 2 there. */
 const SENSOR_MODES = [[0, 'Basic'], [4, 'Competitive'], [5, 'Competitive Max']];
+const SHARD_SYNC = [100, 'Shard Sync (Beta)'];
 const COMPX_MODE_FROM_WIRE = [0, 4, 5];
 
 /* ATK's mouse-upgrade.json, COMPX (key 3), cordedMode thresholds; snapshot
@@ -531,7 +534,8 @@ function compxSupportsMax(cidMid, firmware){
 }
 function sensorModesFor(driver){
   if (driver instanceof CompxDriver) return driver.sensorModes;
-  return /m/.test(NO_UI[`bm:${lastS?.cidMid}`] || '') ? SENSOR_MODES.slice(0, 2) : SENSOR_MODES;
+  const base = /m/.test(NO_UI[`bm:${lastS?.cidMid}`] || '') ? SENSOR_MODES.slice(0, 2) : SENSOR_MODES;
+  return lastS?.frameSync ? [...base, SHARD_SYNC] : base;
 }
 
 /* Sensor rotation is a signed degree count in a single byte, two's complement,
@@ -632,7 +636,7 @@ const BM_CMD = { SetReportRate:1, SetDpi:2, SetSilentHeight:3, GetBatteryLevel:7
   SetDonglePairMode:130, ClearDonglePairInfo:131, GetDonglePairStatus:132,
   SetDongleLightEffect:133, GetDongleLightEffect:134,
   GetMouseFeatureSupport:177, VirtualCenter:170, VirtualCenterV2:183,
-  DynSensSetting:171, DynSensPreset:172, HallSwitch:185 };
+  DynSensSetting:171, DynSensPreset:172, HallSwitch:185, FrameSync:190 };
 
 /* BITMOUSE keeps these outside the config packet, in address space */
 const BM_ADDR = { sensorMode:74, farDistance:75, sensorAngle:2692 };
@@ -646,6 +650,8 @@ const offClamp = v => Number.isFinite(v) ? Math.max(-OFFSET_LIMIT, Math.min(OFFS
 const offToBm = v => { v = offClamp(v); return v >= 0 ? v : 101 + Math.round((-v - 1) * 100 / 99); };
 const offFromBm = p => p <= 100 ? p : Math.max(-OFFSET_LIMIT, -1 - Math.round((p - 101) * 99 / 100));
 const BM_FEATURE_OFFSET_V2 = 4;
+const BM_FEATURE_FRAMESYNC = 128;
+const BM_FRAMESYNC_CIDMID = new Set(['1,21']);
 const CX_OFFSET_PIDS = new Set([0x12f7, 0x12f9, 0x1363]);
 const CX_NO_ADVANCED_PIDS = new Set([0x1340, 0x1341]);
 const CX_NO_ADVANCED_CIDMID = new Set(['2,134', '2,135']);
@@ -898,14 +904,19 @@ class BitmouseDriver {
 
     try { const v = await this.xfer(BM_CMD.MouseBHOP, {paramLen:6, cmdLen:4, payload:[0]});
           s.bhop = { on: !!v.u8(1), ms: v.u16(2) || 200 }; } catch{}
+    let feat = 0;
     try {
       const f = await this.xfer(BM_CMD.GetMouseFeatureSupport, {paramLen:3, cmdLen:1});
-      if (f.u8(0) & BM_FEATURE_OFFSET_V2){
+      feat = f.u8(0);
+      if (feat & BM_FEATURE_OFFSET_V2){
         const v = await this.xfer(BM_CMD.VirtualCenterV2, {paramLen:6, cmdLen:4, payload:[0]});
         if (v.u8(2) <= 201 && v.u8(3) <= 201)
           s.sensorOffset = { on: v.u8(1) === 1, x: offFromBm(v.u8(3)), y: offFromBm(v.u8(2)) };
       }
     } catch{}
+    this.frameOn = undefined;
+    try { if (feat & BM_FEATURE_FRAMESYNC && BM_FRAMESYNC_CIDMID.has(s.cidMid))
+            s.frameSync = { on: await this.readFrameSync() }; } catch{}
     /* int32, assumed seconds — only shown while actually charging */
     try { if (s.charging){
             const v = await this.xfer(BM_CMD.GetChargeRemainingTime,{paramLen:6,cmdLen:4});
@@ -1001,8 +1012,19 @@ class BitmouseDriver {
     {paramLen:3, cmdLen:1, payload:[ms]}); }
   setSleep(sec){ return this.xfer(BM_CMD.SetSensorSleepTime,
     {paramLen:5, cmdLen:2, payload:[sec & 0xFF, (sec>>8) & 0xFF]}); }
-  setSensorMode(mode){ return this.xfer(BM_CMD.SetSensorModel,
-    {paramLen:3, cmdLen:1, payload:[mode]}); }
+  async setSensorMode(mode){
+    if (this.frameOn) await this.setFrameSync(false);
+    return this.xfer(BM_CMD.SetSensorModel, {paramLen:3, cmdLen:1, payload:[mode]});
+  }
+  async readFrameSync(){
+    const v = await this.xfer(BM_CMD.FrameSync, {paramLen:3, cmdLen:1, payload:[0]});
+    if (v.u8(1) > 1) throw new Error('bad frame sync');
+    return this.frameOn = v.u8(1) === 1;
+  }
+  async setFrameSync(on){
+    await this.xfer(BM_CMD.FrameSync, {paramLen:5, cmdLen:3, payload:[1, on ? 1 : 0, 1]});
+    this.frameOn = !!on;
+  }
   setAngle(on, deg){ return this.xfer(BM_CMD.SetSensorAngle,
     {paramLen:4, cmdLen:2, payload:[on ? 1 : 0, angleToByte(deg)]}); }
   /* one frame carries the stage's DPI and its LED colour, so both are always
@@ -1711,7 +1733,10 @@ function syncSensorModes(){
   const shown = [...$('#segSensorMode').children].map(b => +b.dataset.value).join(',');
   if (shown !== opts.map(([v]) => v).join(','))
     buildSeg('#segSensorMode', opts, async (v,l) => {
-      await drv.setSensorMode(v); toast(`Sensor performance: ${l}`); });
+      if (v === SHARD_SYNC[0]){ if (!drv.frameOn) await drv.setFrameSync(true); }
+      else await drv.setSensorMode(v);
+      $('#shardDesc').classList.toggle('hidden', v !== SHARD_SYNC[0]);
+      toast(`Sensor performance: ${l}`); });
 }
 
 /* The light is one frame carrying mode, brightness and speed, so every
@@ -2970,7 +2995,7 @@ function makeDemoMouse(){
   [[1,0,0,0,0],[1,0,1,0,0],[1,0,2,0,0],[1,0,3,0,0],[1,0,4,0,0],[10,0,0,0,0]]
     .forEach((k, i) => k.forEach((v, j) => mem[82 + 5*i + j] = v));
   const dev = {
-    vendorId: VID, productId: DEMO_EX ? 0x1387 : DEMO_FLUX9 ? 0x1372 : 0x1331, productName: DEMO_EX ? 'ATK Flux 9 EX' : DEMO_FLUX9 ? 'ATK Flux 9' : 'ATK ZERO PLUS GENGAR EDITION', opened: false,
+    vendorId: VID, productId: DEMO_SHARD ? 0x1312 : DEMO_EX ? 0x1387 : DEMO_FLUX9 ? 0x1372 : 0x1331, productName: DEMO_SHARD ? 'ATK PHANTOM ULTIMATE' : DEMO_EX ? 'ATK Flux 9 EX' : DEMO_FLUX9 ? 'ATK Flux 9' : 'ATK ZERO PLUS GENGAR EDITION', opened: false,
     collections: [{ usagePage: 0xFF05, usage: 1 }], oninputreport: null,
     async open(){ this.opened = true; },
     async sendReport(id, buf){ const b = Array.from(buf); setTimeout(() => reply(b), 2); },
@@ -2989,9 +3014,10 @@ function makeDemoMouse(){
       case 28: put([1, 2, 3]); break;
       case 71: put([0xe2, 0x91, 0x3c, 0x5a, 0xd1, 0xb4, 0x07, 0x00]); break;
       case 136: put([2, 1, 7]); break;
-      case 74: put([0, 1, DEMO_EX ? 42 : DEMO_FLUX9 ? 35 : 24, 0, 0, 0]); break;
+      case 74: put([0, 1, DEMO_SHARD ? 21 : DEMO_EX ? 42 : DEMO_FLUX9 ? 35 : 24, 0, 0, 0]); break;
       case 34: put([0, 1, 200, 0]); break;
-      case 177: put([DEMO_V1 ? 0 : 4]); break;
+      case 177: put([DEMO_V1 ? 0 : DEMO_SHARD ? 4 | 128 : 4]); break;
+      case 190: if (p[0] === 1) st.frame = p[1]; put([p[0], st.frame ?? 0, 1]); break;
       case 185: if (DEMO_FLUX9){
         const [op, side, f, lo, hi] = p, state = () => [1, side, 1 | 2 | 8 | 16 | (st.rt[side] ? 4 : 0), 0, 150, 0, 200, 0, 0, 0, 100, 0, 0, 0];
         if (op === 33){ const v = lo | (hi << 8); if (f === 3) st.rt[side] = v; else if (f === 7) st.trig[side] = v; else if (f === 8) st.rtg[side] = v; }
@@ -3170,9 +3196,11 @@ function planShare(cfg){
   if (c.debounce != null && !$('#debItem').classList.contains('hidden')){ if (DEBOUNCE.some(d => d[0] === c.debounce)) add(`Click debounce ${label(DEBOUNCE, c.debounce)}`, () => drv.setDebounce(c.debounce)); else bad('Debounce'); }
   if (c.sleep != null){ if (SLEEP.some(d => d[0] === c.sleep)) add(`Sleep after ${label(SLEEP, c.sleep)}`, () => drv.setSleep(c.sleep)); else bad('Sleep time'); }
   if (c.sensorMode != null){
-    if (!SENSOR_MODES.some(d => d[0] === c.sensorMode)) bad('Sensor performance');
+    const shard = c.sensorMode === SHARD_SYNC[0];
+    if (!shard && !SENSOR_MODES.some(d => d[0] === c.sensorMode)) bad('Sensor performance');
     else if (!sensorModesFor(drv).some(d => d[0] === c.sensorMode))
-      notes.push('Competitive Max is not available on this mouse/firmware and was skipped');
+      notes.push(`${shard ? 'Shard Sync' : 'Competitive Max'} is not available on this mouse/firmware and was skipped`);
+    else if (shard) add('Sensor performance: Shard Sync', async () => { if (!drv.frameOn) await drv.setFrameSync(true); });
     else add(`Sensor performance: ${label(SENSOR_MODES, c.sensorMode)}`, () => drv.setSensorMode(c.sensorMode));
   }
   const slider = !$('#lodSlider').classList.contains('hidden');
@@ -3409,8 +3437,10 @@ async function readAll(){
   if (s.debounceMs != null) mark('#segDebounce', s.debounceMs);
   if (s.sleepSec) mark('#segSleep', s.sleepSec);
   syncSensorModes();
-  mark('#segSensorMode', s.sensorMode ?? NaN);
-  if (s.sensorMode != null)
+  mark('#segSensorMode', s.frameSync?.on ? SHARD_SYNC[0] : s.sensorMode ?? NaN);
+  $('#shardDesc').classList.toggle('hidden', !s.frameSync?.on);
+  if (s.frameSync?.on) info.push(['Sensor performance', 'Shard Sync']);
+  else if (s.sensorMode != null)
     info.push(['Sensor performance', SENSOR_MODES.find(([v]) => v === s.sensorMode)?.[1]
       ?? SENSORMODE[s.sensorMode] ?? `unknown (${s.sensorMode})`]);
   else if (s.sensorModeRaw != null)
