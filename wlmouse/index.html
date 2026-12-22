@@ -665,6 +665,7 @@ $("#demoBar").hidden=true;$("#connectTop").hidden=false;
             document
               .querySelectorAll("[data-tab]")
               .forEach((x) => (x.setAttribute("aria-selected", String(x === b)),x.setAttribute("aria-pressed",String(x===b))));
+            b.scrollIntoView({ block: "nearest", inline: "nearest" });
             document
               .querySelectorAll(".panel")
               .forEach((p) => (p.hidden = p.id !== b.dataset.tab));

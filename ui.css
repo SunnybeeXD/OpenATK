@@ -105,6 +105,16 @@ aside{position:sticky;top:20px;display:flex;flex-direction:column;gap:22px;min-w
 .tabs button:disabled{opacity:.45;cursor:progress}
 .tabs button[aria-pressed=true]{color:var(--ink);background:var(--card2)}
 .tabs button[aria-pressed=true] svg{opacity:1}
+@property --cue-l{syntax:'<length>';inherits:false;initial-value:0px}
+@property --cue-r{syntax:'<length>';inherits:false;initial-value:0px}
+@keyframes cue-l{from{--cue-l:0px}to{--cue-l:40px}}
+@keyframes cue-r{from{--cue-r:40px}to{--cue-r:0px}}
+@supports (animation-timeline:scroll()){
+.tabs,#grid{scroll-padding-inline:40px;mask:linear-gradient(90deg,transparent,#000 var(--cue-l),#000 calc(100% - var(--cue-r)),transparent);
+  animation:cue-l linear both,cue-r linear both !important;animation-timeline:scroll(self x),scroll(self x) !important;
+  animation-range:0 40px,calc(100% - 40px) 100% !important}
+@media (min-width:821px){aside .tabs{mask:none}}
+}
 .foot,.footer{color:var(--dimmer);font-size:12.5px;margin:0}
 .foot a,.footer a{color:var(--dim)}
 
@@ -285,6 +295,8 @@ body:has(#demoBar:not(.hidden)) header #connect{display:none}
   aside .foot{display:none}
   .demobar,.profbar{flex-wrap:wrap}
   .item.row{flex-wrap:wrap}
+  #toast{left:8px;right:8px;bottom:8px;padding:6px 12px;text-align:center;transform:translateY(10px)}
+  #toast.show{transform:none}
 }
 
 .km{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 36px;align-items:start}
