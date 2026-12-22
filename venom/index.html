@@ -379,11 +379,12 @@ function logLine(cls, label, bytes) {
 }
 const frameLog = (cls, bytes) => logLine(cls, cls === "tx" ? "TX" : "RX", bytes);
 
-function ask(title, text) {
+function ask(title, text, yes = "Write", danger) {
   $("#askTitle").textContent = title;
   $("#askText").textContent = text;
+  $("#askYes").textContent = yes;
   $("#askModal").classList.remove("hidden");
-  $("#askYes").focus();
+  $(danger ? "#askNo" : "#askYes").focus();
   return new Promise(res => { askResolve = res; });
 }
 function askDone(v) {
@@ -394,6 +395,7 @@ function askDone(v) {
 }
 $("#askYes").onclick = () => askDone(true);
 $("#askNo").onclick = () => askDone(false);
+document.addEventListener("keydown", e => { if (askResolve && e.key === "Escape") { e.preventDefault(); askDone(false); } });
 
 function applyGate() {
   const on = !!S && S.drv.writes;
@@ -411,7 +413,7 @@ async function op(label, fn, isWrite) {
   document.body.classList.add("busy");
   const before = S.drv.sentWrites;
   try {
-    await fn();
+    if (await fn() === false) return;
     notice("");
     logLine("rx", `${label} done`);
   } catch (e) {
@@ -802,7 +804,7 @@ $("#actApply").onclick = () => op("Write actuation", async () => {
   };
   const a = raw("Actuation point", e.act, lim.act), dz = raw("Deadzone", e.dead, lim.dead);
   const pr = e.mode ? raw("Press", e.press, lim.rt) : null, rl = e.mode ? raw("Release", e.rel, lim.rt) : null;
-  if (keys.length > 1 && !(await ask("Write to several keys", `Write these settings to ${keys.length} keys?`))) return;
+  if (keys.length > 1 && !(await ask("Write to several keys", `Write these settings to ${keys.length} keys?`))) return false;
   await inGroups(keys, g => R.actuationSet(a, g));
   await inGroups(keys, g => R.rtModeSet(e.mode, g));
   if (e.mode) {
@@ -845,7 +847,7 @@ $("#swNone").onclick = () => { if (S) { S.swSel = []; renderSw(); } };
 $("#swApply").onclick = () => op("Set switch", async () => {
   const keys = S.swSel.slice(), id = S.swPick;
   if (!keys.length || id == null) throw new Error("Pick keys and a switch");
-  if (!(await ask("Set switch", `Set ${keys.length} key${keys.length > 1 ? "s" : ""} to ${V.switchInfo(id).name}?`))) return;
+  if (!(await ask("Set switch", `Set ${keys.length} key${keys.length > 1 ? "s" : ""} to ${V.switchInfo(id).name}?`, "Set"))) return false;
   await inGroups(keys, g => R.switchSet(id, g));
   S.sw = await V.readChunks(S.drv, R.switchType);
   if (keys.some(k => S.sw[k] !== id)) throw new Error("Some keys read back a different switch");
@@ -1091,6 +1093,7 @@ function showTab(name) {
     b.setAttribute("aria-pressed", String(b.dataset.tab === name));
     b.setAttribute("aria-selected", String(b.dataset.tab === name));
   });
+  document.querySelector(".tabs [aria-pressed=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("hidden", p.id !== name));
   if (S) render();
 }
@@ -1203,11 +1206,11 @@ $("#holdNext").onchange = e => op("Hold after the next key", async () => {
   S.tapHold = await S.drv.run(R.tapHoldGet());
 }, true);
 $("#recal").onclick = () => op("Reset calibration", async () => {
-  if (!(await ask("Reset calibration", "Clear the stored calibration? Press every key fully once afterwards."))) return;
+  if (!(await ask("Reset calibration", "Clear the stored calibration? Press every key fully once afterwards.", "Reset", true))) return false;
   await S.drv.run(R.recalibrate());
 }, true);
 $("#reset").onclick = () => op("Factory reset", async () => {
-  if (!(await ask("Factory reset", "Reset every profile and setting on the keyboard to the factory defaults? This cannot be undone."))) return;
+  if (!(await ask("Factory reset", "Reset every profile and setting on the keyboard to the factory defaults? This cannot be undone.", "Reset", true))) return false;
   await S.drv.run(R.factoryReset());
   toast("Reset sent. The keyboard may reconnect.");
 }, true);
