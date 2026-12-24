@@ -41,7 +41,7 @@ test('get and set frames match ATK (3/1/[0] and 5/3/[1,en,1])', async () => {
     [[190,3,1,0], [190,5,3,1,1,1], [190,5,3,1,0,1]]);
 });
 
-test('the Shard Sync button exists only when frameSync was read', () => {
+test('the Shark Sync button exists only when frameSync was read', () => {
   const api = load();
   api.setS({ cidMid: '1,21' });
   assert.deepEqual(plain(api.sensorModesFor({})).map(m => m[0]), [0, 4, 5]);
@@ -49,7 +49,7 @@ test('the Shard Sync button exists only when frameSync was read', () => {
   assert.deepEqual(plain(api.sensorModesFor({})).map(m => m[0]), [0, 4, 5, 100]);
 });
 
-test('selecting Shard Sync sends only cmd 190 on; leaving it sends off before the mode', async () => {
+test('selecting Shark Sync sends only cmd 190 on; leaving it sends off before the mode', async () => {
   const api = load(), { d, sent } = mouse(api);
   await d.readFrameSync(); sent.length = 0;
   await d.setFrameSync(true);
@@ -67,5 +67,5 @@ test('selecting Shard Sync sends only cmd 190 on; leaving it sends off before th
 test('page wiring: gate, selected state follows frameSync, unsupported mice are skipped', () => {
   assert.match(html, /feat & BM_FEATURE_FRAMESYNC && BM_FRAMESYNC_CIDMID\.has\(s\.cidMid\)/);
   assert.match(html, /mark\('#segSensorMode', s\.frameSync\?\.on \? SHARD_SYNC\[0\] : s\.sensorMode \?\? NaN\)/);
-  assert.match(html, /Shard Sync' : 'Competitive Max'\} is not available/);
+  assert.match(html, /Shark Sync' : 'Competitive Max'\} is not available/);
 });
