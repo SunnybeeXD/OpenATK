@@ -337,6 +337,7 @@ function renderTabs(){
   for (const c of tabs.children) c.setAttribute('aria-current', String(!!cur && c.dataset.key === cur.key));
   const show = list.length > 0 || !!cur;
   tabs.classList.toggle('hidden', !list.length);
+  tabs.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#spacer').classList.toggle('hidden', !!list.length);
   $('#addTab').classList.toggle('hidden', !HAS_HID || !show);
 }

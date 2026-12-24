@@ -1141,7 +1141,7 @@ function log(label,bytes){
   $('#log').append(row);if($('#log').childElementCount>400)$('#log').firstChild.remove();$('#log').scrollTop=$('#log').scrollHeight;
 }
 let toastTimer;
-function toast(message,bad=false){$('#toast').textContent=message;$('#toast').className='show'+(bad?' bad':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').className='',4000);}
+function toast(message,bad=false){$('#toast').textContent=message;$('#toast').className='show'+(bad?' bad':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').className='',bad?4000:2000);}
 function option(select,value,label){const o=document.createElement('option');o.value=String(value);o.textContent=label;select.append(o);}
 function options(id,rows,current){const select=$(id);select.replaceChildren();for(const [v,label] of rows)option(select,v,label);if(!rows.some(r=>r[0]===current))option(select,current,`Unknown (${current})`);select.value=String(current);}
 function fillSeg(id,rows,current,onPick){
@@ -1205,7 +1205,7 @@ function render(){
 }
 async function action(fn,message='Saved and verified'){
   if(busy||!driver)return;const current=driver,reloadButtons=!!driver.s?.buttons?.loaded;busy=true;render();
-  try{await fn(current);if(driver===current&&reloadButtons&&current.ready&&!current.s.buttons?.loaded)await current.loadButtons();if(driver===current)toast(message);}
+  try{await fn(current);if(driver===current&&reloadButtons&&current.ready&&!current.s.buttons?.loaded)await current.loadButtons();if(driver===current&&message)toast(message);}
   catch(e){toast(e.message||'Could not save',true);log('ERROR',new TextEncoder().encode(e.message||'Unknown error'));try{if(driver===current&&!current.closed&&!current.faulted){await current.readState();if(reloadButtons)await current.loadButtons();}}catch{current.ready=false;}}
   finally{busy=false;render();if(refreshQueued){refreshQueued=false;refresh();}}
 }
@@ -1214,9 +1214,10 @@ function queueRefresh(){if(busy){refreshQueued=true;return;}refresh();}
 for(const button of document.querySelectorAll('[data-tab]'))button.onclick=()=>{
   if(button.dataset.tab!=='macros')stopMacroRecording();
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b===button));
+  button.scrollIntoView?.({block:'nearest',inline:'nearest'});
   for(const panel of document.querySelectorAll('[data-panel]'))panel.classList.toggle('hidden',panel.dataset.panel!==button.dataset.tab);
-  if(driver&&!busy&&button.dataset.tab==='buttons'&&(!driver.s?.buttons?.loaded||!Array.isArray(driver.s?.macros)))action(async d=>{await d.loadButtons();await d.loadMacros();},'Button assignments loaded');
-  if(driver&&!busy&&button.dataset.tab==='macros'&&!Array.isArray(driver.s?.macros))action(d=>d.loadMacros(),'Macros loaded');
+  if(driver&&!busy&&button.dataset.tab==='buttons'&&(!driver.s?.buttons?.loaded||!Array.isArray(driver.s?.macros)))action(async d=>{await d.loadButtons();await d.loadMacros();},'');
+  if(driver&&!busy&&button.dataset.tab==='macros'&&!Array.isArray(driver.s?.macros))action(d=>d.loadMacros(),'');
 };
 $('#stage').onchange=e=>{const value=Number(e.target.value);action(d=>d.setStage(value));};
 $('#count').onchange=e=>{const value=Number(e.target.value);action(d=>d.setCount(value));};

@@ -1693,6 +1693,7 @@ let drv = null;
 function showTab(name){
   for (const b of document.querySelectorAll('#tabs button'))
     b.setAttribute('aria-pressed', String(b.dataset.tab === name));
+  document.querySelector('.tabs [aria-pressed=true]')?.scrollIntoView?.({ block:'nearest', inline:'nearest' });
   for (const p of document.querySelectorAll('.panel'))
     p.classList.toggle('hidden', p.dataset.panel !== name);
 }
@@ -2503,13 +2504,14 @@ async function applyMacro(i, m){
 
 function stopRecording(){
   if (!rec) return;
-  document.removeEventListener('keydown', rec.kd, true);
-  document.removeEventListener('keyup', rec.ku, true);
+  const focused = document.activeElement === rec.pad;
+  rec.pad.onkeydown = rec.pad.onkeyup = rec.pad.onblur = null;
   rec.pad.removeEventListener('wheel', rec.wh);
   rec.pad.onmousedown = rec.pad.onmouseup = rec.pad.oncontextmenu = null;
   rec.pad.classList.remove('rec');
   rec.pad.textContent = 'Mouse clicks and scrolls inside this box are recorded';
   rec.btn.textContent = 'Record';
+  if (focused) rec.btn.focus();
   rec = null;
 }
 function closeEditor(){
@@ -2601,12 +2603,12 @@ function macroEditor(i, name){
   const m = loadMacro(i);
   const steps = m.steps.map(s => ({ ...s }));
   const host = editorShell(`Macro for the ${name}`,
-    `Press Record, then type, or click and scroll inside the box. Press Stop when done. `
+    `Press Record, then type, or click and scroll inside the box. Press Stop or Escape when done. `
     + `Up to ${MAX_MACRO_STEPS} steps. The number next to each step is the wait after it, in ms.`,
     `<div class="erow"><button class="btn ghost" data-ed="rec">Record</button>
       <button class="btn ghost" data-ed="clear">Clear</button>
       <span data-ed="size" style="font-size:13px;color:var(--dim)"></span></div>
-    <div class="pad" data-ed="pad">Mouse clicks and scrolls inside this box are recorded</div>
+    <div class="pad" data-ed="pad" tabindex="-1">Mouse clicks and scrolls inside this box are recorded</div>
     <div class="steps" data-ed="steps"></div>
     <div class="erow"><select class="sel" data-ed="mode">${MACRO_MODES.map(([v,l]) =>
       `<option value="${v}">${l}</option>`).join('')}</select>
@@ -2656,18 +2658,21 @@ function macroEditor(i, name){
       steps.push({ ...st, delay: 50 });
       render();
     };
-    r.kd = e => {
+    const down = new Set();
+    pad.onkeydown = e => {
+      if (e.code === 'Escape'){ e.preventDefault(); e.stopPropagation(); stopRecording(); return; }
       const hid = HID_BY_CODE[e.code];
       if (!hid) return;
       e.preventDefault(); e.stopPropagation();
-      if (!e.repeat) add({ t:'key', code:hid, up:false });
+      if (!e.repeat){ down.add(hid); add({ t:'key', code:hid, up:false }); }
     };
-    r.ku = e => {
+    pad.onkeyup = e => {
       const hid = HID_BY_CODE[e.code];
-      if (!hid) return;
+      if (!hid || !down.delete(hid)) return;
       e.preventDefault(); e.stopPropagation();
       add({ t:'key', code:hid, up:true });
     };
+    pad.onblur = e => { if (e.relatedTarget !== r.btn) stopRecording(); };
     r.wh = e => {
       e.preventDefault();
       const now = performance.now();
@@ -2680,13 +2685,12 @@ function macroEditor(i, name){
     pad.onmouseup = e => { e.preventDefault();
       if (e.button in BROWSER_BTN_MASK) add({ t:'mouse', code:BROWSER_BTN_MASK[e.button], up:true }); };
     pad.oncontextmenu = e => e.preventDefault();
-    document.addEventListener('keydown', r.kd, true);
-    document.addEventListener('keyup', r.ku, true);
     pad.addEventListener('wheel', r.wh, { passive:false });
     pad.classList.add('rec');
-    pad.textContent = 'Recording. Type, click or scroll here.';
+    pad.textContent = 'Recording. Type, click or scroll here. Press Escape to stop.';
     r.btn.textContent = 'Stop';
     rec = r;
+    pad.focus();
   };
 
   q('save').onclick = async () => {

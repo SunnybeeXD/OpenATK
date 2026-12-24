@@ -773,6 +773,7 @@ $('#kmRtTicks').innerHTML = Array.from({ length: 16 }, (_, i) => `<span>${i}</sp
 
 function showTab(name){
   for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === name));
+  document.querySelector('.tabs [aria-pressed=true]')?.scrollIntoView?.({ block:'nearest', inline:'nearest' });
   for (const p of document.querySelectorAll('.panel')) p.classList.toggle('hidden', p.dataset.panel !== name);
 }
 for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => showTab(b.dataset.tab);
