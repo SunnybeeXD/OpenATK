@@ -17,7 +17,7 @@ test('the electromagnetic switch is offered for cid/mid 1,35 and 1,42',()=>{
 });
 test('the new V3 NK mice share the V3 skins and hide light, far distance, angle and Max',()=>{
   const v3=[['Black','Ov3/black.webp'],['White','Ov3/white.webp']];
-  for(const [pid,cid,name] of [['1383','bm:2,51','VXE V3 Silent NK'],['1384','bm:2,52','VXE V3 Pro Tact NK']]){
+  for(const [pid,cid,name] of [['1383','bm:2,51','VXE V3 Tact NK'],['1384','bm:2,52','VXE V3 Pro Tact NK']]){
     assert.deepEqual(REGISTRY.pids[pid],[name,'bmX']);
     assert.deepEqual(REGISTRY.cid[cid],[name,'X']);
     for(const k of [pid,cid])assert.deepEqual(setOf(k),v3,k);
