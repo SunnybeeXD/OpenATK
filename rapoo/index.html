@@ -93,10 +93,9 @@ html.demo #hero{display:none}
      target="_blank" rel="noopener noreferrer"
      aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
   <button class="btn" id="connect">Connect</button>
-</header>
-<div class="demobar hidden" id="demoBar" role="status">
+</header><div class="demobar hidden" id="demoBar" role="status">
   <span><b>Demo mode.</b> This is a simulated mouse, not a real device. Nothing is sent to hardware and nothing is saved.</span>
-  <a href="?" target="_top">Exit demo</a>
+  <a href="../index.html" target="_top">Exit demo</a>
 </div>
 <div class="hero" id="hero">
   <div class="art reel" id="heroArt"><img id="heroImage" src="../assets/rapoo/vt3s-max-v2-white.png" alt="Rapoo VT3S MAX V2 in white" width="688" height="494"></div>
@@ -104,17 +103,18 @@ html.demo #hero{display:none}
   <div class="kicker">WebHID configurator</div>
   <h2>Tune your Rapoo mouse, right in the browser</h2>
   <p>Plug in the dongle or cable, then connect. Close Rapoo AHUB first if it's running,
-     since only one program can talk to the mouse at a time. Works in Chrome, Edge, Brave and Opera.</p>
+     since only one program can talk to the mouse at a time. Works in Chrome, Edge and Opera.</p>
   <button class="btn" id="connect2">Connect mouse</button>
-  <p style="margin:20px auto 0"><a href="?demo=1" id="demoLink" style="color:var(--dim);font-size:13px">Try a simulated VT2 RT</a>
-    &middot; <a href="../docs/rapoo-protocol.md" style="color:var(--dim);font-size:13px">Supported hardware</a></p>
+  <p class="alt"><a href="?demo=1" id="demoLink">Try a simulated mouse</a></p>
+  <p class="fine">Not affiliated with Rapoo.
+      &middot; <a href="../docs/rapoo-protocol.md">Supported devices</a></p>
 </div>
 <div class="hero hidden" id="blocked">
   <div class="art reel"><img id="blockedImage" src="../assets/rapoo/vt3s-max-v2-white.png" alt="Rapoo VT3S MAX V2 in white" width="688" height="494"></div>
   <div class="reelcap"><span id="blockedCaption">Rapoo VT3S MAX V2</span><button class="reel-toggle" id="blockedPause" type="button" aria-pressed="false" aria-label="Pause mouse slideshow">Pause</button></div>
   <h2>This needs a desktop</h2>
-  <p>OpenATK talks to your mouse over WebHID. Open this page on a computer, in Chrome, Edge, Brave or Opera.</p>
-  <a href="?demo=1" style="color:var(--dim);font-size:13px">Try a simulated VT2 RT</a>
+  <p>OpenATK talks to your mouse over WebHID. Open this page on a computer, in Chrome, Edge or Opera.</p>
+  <a href="?demo=1" style="color:var(--dim);font-size:13px">Try a simulated mouse</a>
 </div>
 <div id="app" class="hidden">
   <aside>
@@ -129,10 +129,11 @@ html.demo #hero{display:none}
               <svg id="sCharge" class="chg-bolt hidden" viewBox="0 0 24 24" width="13" height="13"
                 fill="currentColor" role="img" aria-label="Charging"><title>Charging</title>
                 <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></div>
-            <div class="k">BATTERY</div></div></div>
+            <div class="k">Battery</div></div></div>
         </div>
         <div class="minis">
-          <div class="mini"><div class="k">Sensitivity</div><div class="v" id="sDpi">—</div></div>
+          <div class="mini"><div class="k">DPI</div><div class="v" id="sDpi">—</div></div>
+          <div class="mini"><div class="k">Polling</div><div class="v" id="sRate">—</div></div>
           <div class="mini"><div class="k">Connection</div><div class="v" id="sConn">—</div></div>
         </div>
       </div>
@@ -145,8 +146,8 @@ html.demo #hero{display:none}
       <button data-tab="macros" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 4 3-4 3Z"/></svg>Macros</button>
       <button data-tab="device" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
     </nav>
-    <p class="foot">Changes save to the mouse immediately and survive unplugging.
-      &middot; <a href="../docs/rapoo-protocol.md">Supported hardware</a></p>
+    <p class="foot">Changes save to the mouse immediately and survive unplugging. Not affiliated with Rapoo.
+      &middot; <a href="../docs/rapoo-protocol.md">Supported devices</a></p>
   </aside>
   <main>
     <fieldset id="controls">
@@ -1158,16 +1159,18 @@ function fillSeg(id,rows,current,onPick){
 function render(){
   if(!driver||!driver.s)return;
   const s=driver.s,m=driver.model,stage=s.stages[s.active],hz=RATES.find(r=>r[1]===s.rate)?.[0];
-  $('#name').textContent='Rapoo '+m.name;document.title=m.name+' · OpenATK';
+  $('#name').innerHTML='<span class="brandtag">Rapoo</span> '+m.name;
   $('#status').className='status'+(driver.ready?'':' off');
-  $('#status').textContent=!driver.ready?'Refresh or reconnect before editing':DEMO?'Demo · simulated mouse':driver.wired?'Connected · USB cable':'Connected · wireless receiver';
+  $('#status').innerHTML=!driver.ready?'Refresh or reconnect before editing':DEMO?'<b>Demo</b> · simulated':'<b>Connected</b> · '+(driver.wired?'wired':'wireless');
   $('#sBatt').textContent=driver.battery?driver.battery.percent+'%':'…';
   $('#sBattBar').style.strokeDashoffset=String(238.76*(1-(driver.battery?.percent||0)/100));
+  $('#sBattBar').style.stroke=driver.battery?.percent<20?'var(--bad)':driver.battery?.percent<40?'var(--warn)':'var(--acc)';
+  $('#sRate').textContent=hz?(hz>=1000?hz/1000+'K':String(hz)):'—';
   $('#sDpi').textContent=stage.x===stage.y?stage.x:stage.x+'/'+stage.y;
-  $('#sConn').textContent=driver.wired?'USB cable':'Wireless';
+  $('#sConn').textContent=driver.wired?'Wired':'Wireless';
   const dpiCurrent=stage.x===stage.y?stage.x:stage.x+'/'+stage.y;
-  const dpiRows=[800,1600,3200].filter(v=>validDpi(m,v)).map(v=>[v,v.toLocaleString()+' DPI']);
-  if(!dpiRows.some(row=>row[0]===dpiCurrent))dpiRows.push([dpiCurrent,typeof dpiCurrent==='number'?dpiCurrent.toLocaleString()+' DPI':dpiCurrent+' DPI']);
+  const dpiRows=[800,1600,3200].filter(v=>validDpi(m,v)).map(v=>[v,String(v)]);
+  if(!dpiRows.some(row=>row[0]===dpiCurrent))dpiRows.push([dpiCurrent,String(dpiCurrent)]);
   fillSeg('#segDpi',dpiRows,dpiCurrent,(d,v)=>d.setDpi(d.s.active,v,v));
   fillSeg('#segRate',RATES.map(([rate,key])=>[key,rate>=1000?rate/1000+'K':String(rate)]),s.rate,(d,v)=>d.setRate(v));
   fillSeg('#segProfile',s.profiles.map(p=>[p.slot,p.name||'Profile '+(p.slot+1)]),s.profile,async(d,v)=>{await d.setProfile(v);await d.readState();});
@@ -1241,7 +1244,7 @@ $('#copylog').onclick=async()=>{
 async function detach(){
   stopMacroRecording();
   const old=driver;driver=null;refreshQueued=false;if(old){old.close();try{await old.device.close();}catch{}}
-  $('#app').classList.add('hidden');$('#hero').classList.remove('hidden');$('#status').className='status off';$('#status').textContent='Not connected';$('#name').textContent='Rapoo Mouse';$('#connect').textContent='Connect';$('#connect').disabled=false;$('#connect2').disabled=false;document.title='Rapoo · OpenATK';
+  $('#app').classList.add('hidden');$('#hero').classList.remove('hidden');$('#status').className='status off';$('#status').textContent='Not connected';$('#name').textContent='Rapoo Mouse';$('#connect').disabled=false;$('#connect2').disabled=false;
   scheduleRapooArtwork();
 }
 $('#disconnect').onclick=async()=>{await detach();if(DEMO)location.href='?';};
@@ -1253,7 +1256,7 @@ async function attach(device){
   busy=true;$('#connect').disabled=$('#connect2').disabled=true;
   try{
     await next.readState();if(driver!==next)return;
-    $('#hero').classList.add('hidden');$('#blocked').classList.add('hidden');$('#app').classList.remove('hidden');$('#connectionDetails').classList.add('hidden');$('#togglelog').textContent='Show activity log';$('#connect').textContent=DEMO?'Demo':'Change device';scheduleRapooArtwork();
+    $('#hero').classList.add('hidden');$('#blocked').classList.add('hidden');$('#app').classList.remove('hidden');$('#connectionDetails').classList.add('hidden');$('#togglelog').textContent='Show activity log';scheduleRapooArtwork();
     if(!DEMO)try{localStorage.setItem('rapoo:last',devId(device));}catch{}
   }catch(e){if(driver===next)await detach();throw e;}
   finally{busy=false;render();}
@@ -1601,7 +1604,7 @@ function bindProfiles(){
 
 bindRt();bindButtons();bindMacros();bindProfiles();
 async function start(){
-  if(DEMO){$('#demoBar').classList.remove('hidden');$('#demoLink').classList.add('hidden');await attach(makeDemo());driver.battery={percent:78,status:0};render();return;}
+  if(DEMO){document.title+=' (demo)';for(const a of document.querySelectorAll?.('a[href^="../keyboard/"]')??[])a.setAttribute('href',a.getAttribute('href')+'?demo=1');$('#demoBar').classList.remove('hidden');$('#demoLink').classList.add('hidden');await attach(makeDemo());driver.battery={percent:78,status:0};render();return;}
   const mobile=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if(!navigator.hid||mobile){$('#hero').classList.add('hidden');$('#blocked').classList.remove('hidden');$('#connect').disabled=true;return;}
   navigator.hid.addEventListener('disconnect',e=>{if(driver?.device===e.device)detach().then(()=>toast('Mouse disconnected',true));});
