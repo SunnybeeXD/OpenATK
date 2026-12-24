@@ -1,15 +1,5 @@
 [
  {
-  "name": "ATK 8K Nano Dongle",
-  "vid": "373b",
-  "pid": "1178",
-  "mark": "dongle",
-  "version": "1.05",
-  "file": "https://bpcdn.atkgear.com/hub-cloud/file/6d37c5a793b597dd5ed7aeb981f3dd7c.bin",
-  "notes": "Fixed known issues",
-  "date": "2026-05-14"
- },
- {
   "name": "ATK A9 2.0 NK",
   "vid": "373b",
   "pid": "1223",
@@ -1904,6 +1894,16 @@
   "vid": "373b",
   "pid": "1216",
   "mark": "dongle",
+  "version": "1.0.16",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/6d37c5a793b597dd5ed7aeb981f3dd7c.bin",
+  "notes": "1. Fixed the receiver unexpectedly waking some PCs",
+  "date": "2026-05-14"
+ },
+ {
+  "name": "NK mouse NANO dongle",
+  "vid": "373b",
+  "pid": "1216",
+  "mark": "dongle",
   "version": "1.0.20",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/ff1a3c3c484752f714379be3b58a6dba.bin",
   "notes": "Daily update",
@@ -2518,6 +2518,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/e1ddf2bd743f0f211f26f3297b92a01d.bin",
   "notes": "October update #1, firmware 3.00:\n\n1. Improved interference resistance\n\nNote: because the device's low-level firmware was optimized, the matching mouse firmware must also be updated to V3.00 or later.",
   "date": "2025-11-06"
+ },
+ {
+  "name": "Wireless mouse 8k NANO dongle-M1",
+  "vid": "373b",
+  "pid": "12cd",
+  "mark": "dongle",
+  "version": "3.1.9",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/5be4051c6d16921dab69f32ab4ba6c58.bin",
+  "notes": "1. Optimize wireless latency and power consumption performance\n2. Compatible with the Shark Sync BETA feature",
+  "date": "2026-12-21"
  },
  {
   "name": "Wireless mouse 8k NANO dongle-M1",
