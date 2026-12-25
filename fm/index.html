@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{const t=localStorage.getItem('openatk.theme');if(t)document.documentElement.dataset.theme=t.replace(/[^a-z]/g,'').slice(0,12)}catch{}
 addEventListener('storage',e=>{if(e.key==='openatk.theme')document.documentElement.dataset.theme=String(e.newValue||'').replace(/[^a-z]/g,'').slice(0,12)});
@@ -136,9 +136,11 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         <div class="t">Sensitivity</div>
         <div class="d">Pick a preset or drag for a custom value.</div>
         <div class="seg" id="segDpi"></div>
-        <div class="slider" style="margin-top:14px">
-          <input type="range" id="dpi" min="400" max="12800" step="100" value="800">
-          <output id="dpiOut">800</output>
+        <div class="dpi"><button type="button" class="dstep" data-dir="-1" data-for="dpi" aria-label="Lower DPI">&minus;</button>
+          <label class="dpi-read"><output id="dpiOut">800</output><span>DPI</span></label>
+          <button type="button" class="dstep" data-dir="1" data-for="dpi" aria-label="Raise DPI">+</button></div>
+        <div class="slider dpi-slider" style="margin-top:8px">
+          <input type="range" id="dpi" min="400" max="12800" step="100" value="800" aria-label="DPI slider">
         </div>
       </div>
       <div class="item" id="rateItem">
@@ -1245,5 +1247,6 @@ async function startDemo(){
 }
 if (DEMO) startDemo(); else autoConnect();
 </script>
+<script src="../controls.js"></script>
 </body>
 </html>

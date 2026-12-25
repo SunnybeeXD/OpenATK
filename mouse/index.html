@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{const t=localStorage.getItem('openatk.theme');if(t)document.documentElement.dataset.theme=t.replace(/[^a-z]/g,'').slice(0,12)}catch{}
 addEventListener('storage',e=>{if(e.key==='openatk.theme')document.documentElement.dataset.theme=String(e.newValue||'').replace(/[^a-z]/g,'').slice(0,12)});
@@ -110,6 +110,9 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
           less hand movement. This sets the stage the mouse is on now; the DPI button on the
           mouse switches between stages.</div>
         <div class="seg" id="segDpi"></div>
+        <div class="dpi"><button type="button" class="dstep" data-dir="-1" data-presets="segDpi" aria-label="Lower DPI">&minus;</button>
+          <label class="dpi-read"><output data-mirror="sDpi">&mdash;</output><span>DPI</span></label>
+          <button type="button" class="dstep" data-dir="1" data-presets="segDpi" aria-label="Raise DPI">+</button></div>
       </div>
 
       <div class="item">
@@ -3553,5 +3556,6 @@ async function readAll(){
 }
 
 </script>
+<script src="../controls.js"></script>
 </body>
 </html>
