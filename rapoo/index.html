@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com https://hwsoft.rapoo.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com https://hwsoft.rapoo.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>{const d=new URLSearchParams(location.search).get('demo');if(d!==null&&!['0','false','off','no'].includes(d.toLowerCase()))document.documentElement.classList.add('demo')}
 try{const t=localStorage.getItem('openatk.theme');if(t)document.documentElement.dataset.theme=t.replace(/[^a-z]/g,'').slice(0,12)}catch{}
@@ -48,7 +48,7 @@ html.demo #hero{display:none}
 .rt-fields .erow{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:16px;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
 .rt-fields .erow label{font-size:13px}
 .rt-fields .erow .num,.rt-fields .erow .sel{width:100%;min-width:0}
-.rt-fields .erow .sw{justify-self:end;width:36px;height:20px}
+.rt-fields .erow .sw{justify-self:end}
 .rt-shared{margin-top:10px}
 .hero .art.reel{width:min(340px,100%);margin-left:auto;margin-right:auto}
 #connectionDetails #log{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -159,6 +159,10 @@ html.demo #hero{display:none}
           less hand movement. This sets the stage the mouse is on now; the DPI button on the
           mouse switches between stages.</div>
         <div class="seg" id="segDpi" aria-label="Sensitivity"></div>
+        <div class="dpi"><button type="button" class="dstep" data-dir="-1" data-for="dpiSlide" aria-label="Lower DPI">&minus;</button>
+          <label class="dpi-read"><output id="dpiNow">&mdash;</output><span>DPI</span></label>
+          <button type="button" class="dstep" data-dir="1" data-for="dpiSlide" aria-label="Raise DPI">+</button></div>
+        <div class="slider dpi-slider" style="margin-top:8px"><input type="range" id="dpiSlide" min="50" max="26000" step="50" value="800" aria-label="DPI slider"></div>
         <details class="advanced"><summary>DPI stages and custom sensitivity</summary>
           <div class="erow"><label for="stage">Active stage</label><select class="sel" id="stage"></select>
             <label for="count">Enabled stages</label><select class="sel" id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
@@ -1172,6 +1176,8 @@ function render(){
   const dpiRows=[800,1600,3200].filter(v=>validDpi(m,v)).map(v=>[v,String(v)]);
   if(!dpiRows.some(row=>row[0]===dpiCurrent))dpiRows.push([dpiCurrent,String(dpiCurrent)]);
   fillSeg('#segDpi',dpiRows,dpiCurrent,(d,v)=>d.setDpi(d.s.active,v,v));
+  const slide=$('#dpiSlide');slide.min=50;slide.max=m.max;slide.value=stage.x;slide.disabled=busy||!driver.ready||stage.x!==stage.y;
+  $('#dpiNow').textContent=dpiCurrent;
   fillSeg('#segRate',RATES.map(([rate,key])=>[key,rate>=1000?rate/1000+'K':String(rate)]),s.rate,(d,v)=>d.setRate(v));
   fillSeg('#segProfile',s.profiles.map(p=>[p.slot,p.name||'Profile '+(p.slot+1)]),s.profile,async(d,v)=>{await d.setProfile(v);await d.readState();});
   options('#stage',Array.from({length:s.count},(_,i)=>[i,'Stage '+(i+1)+' · '+s.stages[i].x+(s.stages[i].x!==s.stages[i].y?'/'+s.stages[i].y:'')]),s.active);
@@ -1228,6 +1234,8 @@ $('#saveDpi').onclick=()=>{const stage=driver.s.active,x=Number($('#dpiX').value
 for(const key of ['press','release'])$('#'+key).onchange=e=>{const value=Number(e.target.value);action(d=>d.setByte(key,value));};
 for(const [id,key] of [['motion','motion'],['glass','glass'],['lowLight','lowLight'],['dc','dc']])$('#'+id).onchange=e=>{const value=Number(e.target.checked);action(d=>d.setByte(key,value));};
 for(const [id,bit] of [['snap',0],['ripple',1]])$('#'+id).onchange=e=>{const on=e.target.checked;action(d=>d.setCorrection(bit,on));};
+$('#dpiSlide').oninput=()=>{$('#dpiNow').textContent=$('#dpiSlide').value;};
+$('#dpiSlide').onchange=e=>{const stage=driver.s.active,value=Number(e.target.value);if(value!==driver.s.stages[stage].x)action(d=>d.setDpi(stage,value,value));};
 $('#lod').oninput=()=>{$('#lodOut').textContent=Number($('#lod').value).toFixed(1)+' mm';};
 $('#lod').onchange=e=>{const value=Number(e.target.value),index=driver.model.lod.findIndex(v=>Math.abs(v-value)<0.001);action(d=>d.setByte('lod',index+1));};
 $('#angle').oninput=()=>{$('#angleOut').textContent=$('#angle').value+'°';};
@@ -1618,6 +1626,7 @@ start().catch(e=>toast(e.message||'Could not read mouse settings',true));
 
 
 </script>
+<script src="../controls.js"></script>
 </body>
 </html>
 

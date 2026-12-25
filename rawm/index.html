@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: https://bpcdn.atkgear.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{const t=localStorage.getItem('openatk.theme');if(t)document.documentElement.dataset.theme=t.replace(/[^a-z]/g,'').slice(0,12)}catch{}
 addEventListener('storage',e=>{if(e.key==='openatk.theme')document.documentElement.dataset.theme=String(e.newValue||'').replace(/[^a-z]/g,'').slice(0,12)});
@@ -95,17 +95,21 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         <div class="head"><div><div class="t">Sensitivity</div></div>
           <div class="erow" style="margin:0;flex:none"><button class="btn ghost" id="stageAdd">Add</button><button class="btn quiet" id="stageDel">Delete</button></div></div>
         <div class="seg" id="segStage"></div>
-        <div class="slider" style="margin-top:18px">
-          <input type="range" id="dpiX" min="50" max="45000" step="50" value="800" aria-label="DPI value">
+        <div class="dpi"><button type="button" class="dstep" data-dir="-1" data-for="dpiX" aria-label="Lower DPI">&minus;</button>
+          <label class="dpi-read"><input class="num" type="number" id="dpiXNum" min="50" max="45000" step="1" aria-label="DPI value"><span>DPI</span></label>
+          <button type="button" class="dstep" data-dir="1" data-for="dpiX" aria-label="Raise DPI">+</button></div>
+        <div class="slider dpi-slider" style="margin-top:8px">
+          <input type="range" id="dpiX" min="50" max="45000" step="50" value="800" aria-label="DPI slider">
           <output id="dpiXOut">800</output>
         </div>
-        <div class="slider hidden" id="dpiYWrap" style="margin-top:12px">
-          <input type="range" id="dpiY" min="50" max="45000" step="50" value="800" aria-label="DPI Y value">
+        <div class="hidden" id="dpiYNumWrap"><div class="dpi"><button type="button" class="dstep" data-dir="-1" data-for="dpiY" aria-label="Lower DPI Y">&minus;</button>
+          <label class="dpi-read"><input class="num" type="number" id="dpiYNum" min="50" max="45000" step="1" aria-label="DPI Y value"><span>DPI Y</span></label>
+          <button type="button" class="dstep" data-dir="1" data-for="dpiY" aria-label="Raise DPI Y">+</button></div></div>
+        <div class="slider dpi-slider hidden" id="dpiYWrap" style="margin-top:8px">
+          <input type="range" id="dpiY" min="50" max="45000" step="50" value="800" aria-label="DPI Y slider">
           <output id="dpiYOut">800</output>
         </div>
         <div class="erow">
-          <label>Value <input class="num" type="number" id="dpiXNum" min="50" max="45000" step="1" style="width:100px"></label>
-          <label class="hidden" id="dpiYNumWrap">Y <input class="num" type="number" id="dpiYNum" min="50" max="45000" step="1" style="width:100px"></label>
           <div class="swatches" style="margin:0"><label class="swatch">Color<input type="color" id="stageColor" value="#ffffff"></label></div>
         </div>
       </div>
@@ -1537,5 +1541,6 @@ async function startDemo(){
 }
 if (DEMO) startDemo(); else autoConnect();
 </script>
+<script src="../controls.js"></script>
 </body>
 </html>

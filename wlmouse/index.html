@@ -124,7 +124,12 @@ html.wl-starting .startup-status{display:block}
               <p>Speed, polling and lift-off. The stuff you feel every second.</p>
             </div></div>
             <div class="item">
-              <h3>Sensitivity</h3><div id="dpiPresets" class="seg" aria-label="Sensitivity"></div><details class="advanced"><summary>DPI stages and custom sensitivity</summary>
+              <h3>Sensitivity</h3><div id="dpiPresets" class="seg" aria-label="Sensitivity"></div>
+              <div class="dpi"><button type="button" class="dstep" data-dir="-1" data-for="dpiSlide" aria-label="Lower DPI">&minus;</button>
+          <label class="dpi-read"><output id="dpiNow">&mdash;</output><span>DPI</span></label>
+          <button type="button" class="dstep" data-dir="1" data-for="dpiSlide" aria-label="Raise DPI">+</button></div>
+        <div class="slider dpi-slider" style="margin-top:8px"><input type="range" id="dpiSlide" min="50" max="26000" step="50" value="800" aria-label="DPI slider"></div>
+              <details class="advanced"><summary>DPI stages and custom sensitivity</summary>
               <p>
                 Set each stage’s X and Y sensitivity and color. Select the
                 active stage with the radio button.
@@ -349,6 +354,11 @@ $("#sBattBar").style.stroke = state.battery.percent < 20 ? "var(--bad)" : state.
         $("#stages").innerHTML = "";
         renderDpi();
         $('#dpiPresets').innerHTML = state.dpi.stages.map((s,i)=>`<button type="button" data-stage="${i+1}" aria-pressed="${state.dpi.active===i+1}">${s.x}</button>`).join('');
+        const slide = $('#dpiSlide');
+        slide.min = 50; slide.max = model.dpiMax; slide.value = active ? active.x : 50;
+        slide.disabled = !active || active.x !== active.y;
+        if (busy) slide.dataset.wasDisabled = slide.disabled ? "1" : "0";
+        $('#dpiNow').textContent = $('#activeDpi').textContent;
         const allowed =
           device.productId === model.wired
             ? model.pollingWired
@@ -640,6 +650,14 @@ $("#demoBar").classList.add("hidden");$("#connect").hidden=false;
           }),
       );
       $("#stageCount").onchange = renderDpi;
+      $('#dpiSlide').oninput = e => { $('#dpiNow').textContent = e.target.value; };
+      $('#dpiSlide').onchange = e => {
+        const v = +e.target.value, i = state.dpi.active - 1;
+        if (v !== state.dpi.stages[i].x) operation("Apply DPI", async () => {
+          state.dpi = await driver.setDPI({ ...state.dpi, stages: state.dpi.stages.map((s, n) => n === i ? { ...s, x: v, y: v } : s) });
+          render();
+        });
+      };
       $("#saveDpi").onclick = () =>
         operation("Apply DPI", async () => {
           const stages = [...document.querySelectorAll(".stage")].map((el) => ({
@@ -904,5 +922,6 @@ $("#demoBar").classList.add("hidden");$("#connect").hidden=false;
           }
         });
     </script>
-  </body>
+  <script src="../controls.js"></script>
+</body>
 </html>
