@@ -76,7 +76,7 @@ $(p,'buttonControl').value='13';$(p,'buttonControl').onchange({target:$(p,'butto
 ok(mapControls.filter(el=>el.getAttribute('data-mouse-key')==='13').every(el=>el.classList.contains('selected')),'Dropdown selection highlights the DIY control');
 ok(mapControls.filter(el=>['3','4'].includes(el.getAttribute('data-mouse-key'))).every(el=>el.classList.contains('hidden')),'Absent DPI buttons are hidden for the current model');
 ok(JSON.stringify(p.app.driver.s.buttons.rows)===beforeMap&&!p.app.busy,'Control selection does not write or alter assignments');
-await press(p,'segDpi','1,600 DPI');ok(p.app.driver.s.stages[p.app.driver.s.active].x===1600,'Sensitivity preset writes DPI');
+await press(p,'segDpi','1600');ok(p.app.driver.s.stages[p.app.driver.s.active].x===1600,'Sensitivity preset writes DPI');
 $(p,'dpiX').value=1701;$(p,'dpiY').value=1902;$(p,'saveDpi').click();await wait(p);ok($(p,'sDpi').textContent==='1701/1902','Custom X/Y DPI retained');
 $(p,'stage').value=2;$(p,'stage').onchange({target:$(p,'stage')});await wait(p);ok(p.app.driver.s.active===2,'Stage select captures value');
 $(p,'count').value=7;$(p,'count').onchange({target:$(p,'count')});await wait(p);ok(p.app.driver.s.count===7,'Stage count select captures value');

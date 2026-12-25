@@ -68,11 +68,13 @@ h1 .brandtag{color:var(--dim);font-weight:400}
 .hero .art.reel{width:auto}
 .reel{height:200px}
 .reel img{width:100%;height:100%;object-fit:contain}
+.hero .art.reel>svg{display:block;width:auto;height:100%;margin:0 auto}
 .reelcap{font:400 11.5px var(--mono);color:var(--dimmer);margin:-8px 0 20px;min-height:17px;overflow-wrap:anywhere}
 .kicker{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dimmer)}
 .hero h2{margin:12px 0 10px;font:600 24px/1.2 var(--sans);letter-spacing:-.02em}
 .hero p{margin:0 auto 24px;max-width:460px;color:var(--dim)}
 .hero .btn{padding:11px 18px;font-size:14px}
+.hero .alt{margin:20px auto 0;font-size:13px}
 .hero .fine{margin:20px auto 0;color:var(--dimmer);font-size:13px}
 
 #app{display:grid;grid-template-columns:224px minmax(0,1fr);gap:44px;margin-top:28px;align-items:start}
@@ -93,6 +95,7 @@ aside{position:sticky;top:20px;display:flex;flex-direction:column;gap:22px;min-w
 .ring .mid>div{flex-direction:row-reverse}
 .ring .k,.mini .k{flex:1;font-size:12.5px;color:var(--dim);text-transform:lowercase}
 .ring .k::first-letter,.mini .k::first-letter{text-transform:uppercase}
+.gauges .k{text-transform:none !important}
 .ring .v,.mini .v{font:500 12.5px var(--mono);color:var(--ink) !important;text-shadow:none !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .batt-row{display:flex;align-items:center;gap:4px}
 .chg-bolt{color:var(--acc)}

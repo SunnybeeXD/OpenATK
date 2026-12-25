@@ -46,8 +46,9 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
   <p>Plug in the dongle or cable, then connect. Close ATK HUB first if it's running,
      since only one program can talk to the mouse at a time. Works in Chrome, Edge and Opera.</p>
   <button class="btn" id="connect2">Connect mouse</button>
-  <p style="margin:20px auto 0"><a href="../tested.html"
-     style="color:var(--dim);font-size:13px">Which mice have been tested?</a></p>
+  <p class="alt"><a href="?demo=1">Try a simulated mouse</a></p>
+  <p class="fine">Not affiliated with ATK.
+      &middot; <a href="../tested.html">Tested hardware</a> &middot; <a href="../devices.html">Supported devices</a></p>
 </div>
 
 <div class="hero hidden" id="blocked">
@@ -75,10 +76,11 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
               <svg id="sCharge" class="chg-bolt hidden" viewBox="0 0 24 24" width="13" height="13"
                 fill="currentColor" role="img" aria-label="Charging"><title>Charging</title>
                 <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></div>
-            <div class="k">BATTERY</div></div></div>
+            <div class="k">Battery</div></div></div>
         </div>
         <div class="minis">
-          <div class="mini"><div class="k">Sensitivity</div><div class="v" id="sDpi">—</div></div>
+          <div class="mini"><div class="k">DPI</div><div class="v" id="sDpi">—</div></div>
+          <div class="mini"><div class="k">Polling</div><div class="v" id="sRate">—</div></div>
           <div class="mini"><div class="k">Connection</div><div class="v" id="sConn">—</div></div>
         </div>
       </div>
@@ -93,9 +95,8 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
       <button data-tab="hall" id="hallTab" class="hidden" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M13 6.5 8.5 13H12l-1 4.5L15.5 11H12z"/></svg>Electromagnetic switch</button>
       <button data-tab="device" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
     </nav>
-    <p class="foot">Changes save to the mouse immediately and survive unplugging.
-      &middot; <a href="../tested.html">Tested hardware</a>
-      &middot; <a href="../devices.html">Supported devices</a></p>
+    <p class="foot">Changes save to the mouse immediately and survive unplugging. Not affiliated with ATK.
+      &middot; <a href="../tested.html">Tested hardware</a> &middot; <a href="../devices.html">Supported devices</a></p>
   </aside>
 
   <main>
@@ -211,7 +212,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
     </section>
 
     <section class="panel hidden" data-panel="hall">
-      <div class="phead"><div><h2>Electromagnetic Switch</h2><p>Tune how far each mouse button travels before it clicks, how it re-arms, and how the click feels.</p></div></div>
+      <div class="phead"><div><h2>Electromagnetic switch</h2><p>Tune how far each mouse button travels before it clicks, how it re-arms, and how the click feels.</p></div></div>
       <div class="hall">
         <div class="hcard">
           <div class="htabs" id="hallTabs" role="tablist" aria-label="Electromagnetic switch settings"></div>
@@ -1724,7 +1725,7 @@ function mark(host, value){
 buildSeg('#segDpi',  DPIS.map(v => [v, String(v)]), async v => {
   await drv.setDpi(v); $('#sDpi').textContent = v; toast(`Sensitivity set to ${v}`); });
 buildSeg('#segRate', RATE_HZ.map(v => [v, v >= 1000 ? `${v/1000}K` : `${v}`]), async v => {
-  await drv.setRate(v); toast(`Polling rate set to ${v} Hz`); });
+  await drv.setRate(v); $('#sRate').textContent = v >= 1000 ? `${v/1000}K` : v; toast(`Polling rate set to ${v} Hz`); });
 buildSeg('#segDebounce', DEBOUNCE, async (v,l) => {
   await drv.setDebounce(v); toast(`Click debounce set to ${l}`); });
 buildSeg('#segSleep', SLEEP, async (v,l) => {
@@ -2966,6 +2967,7 @@ function disconnected(){
   document.documentElement.style.setProperty('--stage', 'var(--acc)');
   $('#sCharge').classList.add('hidden');
   $('#sConn').textContent = '—';
+  $('#sRate').textContent = '—';
   $('#sDpi').textContent = '—';
   $('#kv').innerHTML = '';
   for (const b of document.querySelectorAll('.seg button'))
@@ -3073,7 +3075,7 @@ function showBattery(s){
   if (s.battery == null){ $('#sBatt').textContent = 'Asleep'; bar.style.strokeDashoffset = RING; }
   else {
     const pct = Math.max(0, Math.min(100, s.battery));
-    const col = s.battery < 20 ? '#f87171' : s.battery < 40 ? '#f5c451' : 'var(--acc)';
+    const col = s.battery < 20 ? 'var(--bad)' : s.battery < 40 ? 'var(--warn)' : 'var(--acc)';
     $('#sBatt').textContent = s.battery + '%';
     remember({ battery: pct, charging: !!s.charging });
     bar.style.strokeDashoffset = RING * (1 - pct / 100);
@@ -3427,10 +3429,12 @@ async function readAll(){
   const asleep = !DEMO && s.battery == null && s.rateHz == null && !s.cidMid;
   clearTimeout(wakeTimer);
   $('#status').className = 'status';
-  $('#status').innerHTML = asleep ? '<b>No mouse responding</b> · it may be asleep, out of range or not paired to this receiver. Move it or press a button' : '<b>Connected</b>';
+  const conn = s.conn ?? (drv instanceof CompxDriver ? 'Wireless' : null);
+  $('#status').innerHTML = DEMO ? '<b>Demo</b> · simulated' : asleep ? '<b>No mouse responding</b> · it may be asleep, out of range or not paired to this receiver. Move it or press a button' : '<b>Connected</b>' + (conn ? ` · ${conn.toLowerCase()}` : '');
   if (asleep && drv) wakeTimer = setTimeout(refresh, 4000);
   $('#sConn').textContent = s.conn ?? (drv instanceof CompxDriver ? 'Wireless' : '—');
 
+  $('#sRate').textContent = s.rateHz ? (s.rateHz >= 1000 ? `${s.rateHz/1000}K` : s.rateHz) : '—';
   if (s.rateHz){ mark('#segRate', s.rateHz); info.push(['Polling rate', s.rateHz + ' Hz']); }
   if (s.lodMm != null && s.lodMm >= 0.7 && s.lodMm <= 1.7){
     $('#lod').value = s.lodMm.toFixed(1);

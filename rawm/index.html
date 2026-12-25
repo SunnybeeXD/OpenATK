@@ -9,7 +9,7 @@ addEventListener('storage',e=>{if(e.key==='openatk.theme')document.documentEleme
 addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data&&e.data.type==='openatk-theme')document.documentElement.dataset.theme=String(e.data.theme).replace(/[^a-z]/g,'').slice(0,12)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==window){e.preventDefault();parent.postMessage({type:'openatk-palette'},location.origin)}});</script>
 
-<title>Leviathan V4 GT</title>
+<title>RAWM Mouse Control</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../ui.css">
 </head>
@@ -17,27 +17,35 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
 <div class="wrap">
 
 <header>
+  <a class="brand" href="../index.html" aria-label="OpenATK">
+    <span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" style="color:var(--acc)" stroke-width="1.8" aria-hidden="true"><path d="M12 2.5c3.7 0 5.6 2.6 5.7 6.6l.3 6.4c.2 4.1-2.3 6.5-6 6.5s-6.2-2.4-6-6.5l.3-6.4C6.4 5.1 8.3 2.5 12 2.5Z"/><path d="M12 2.8v6.4M6.5 9.6c3.6 1 7.4 1 11 0" stroke-linecap="round"/></svg></span>
+    <b>Open<span>ATK</span></b>
+  </a>
   <div class="devhead" style="flex:1;min-width:0">
-    <h1 id="devName">Leviathan V4 GT</h1>
+    <h1 id="devName">RAWM Mouse</h1>
     <div class="status off" id="status">Not connected</div>
   </div>
-  <a class="btn ghost icon" href="https://github.com/SunnybeeXD/OpenATK" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+  <a class="btn ghost lead" href="../keyboard/index.html" title="ATK keyboard configurator"
+     style="display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 20 14" width="19" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x=".65" y=".65" width="18.7" height="12.7" rx="2"/><path d="M4 4.5h1M7 4.5h1M10 4.5h1M13 4.5h1M15.8 4.5h.4M4 7.5h1M7 7.5h1M10 7.5h1M13 7.5h1M15.8 7.5h.4M6.5 10.5h7" stroke-linecap="round"/></svg><span class="lbl">Keyboard</span></a>
+  <a class="btn ghost icon" href="https://github.com/SunnybeeXD/OpenATK"
+     target="_blank" rel="noopener noreferrer"
+     aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
   <button class="btn" id="connect">Connect</button>
-</header>
-
-<div class="demobar hidden" id="demoBar" role="status">
-  <span id="demoText"><b>Demo mode.</b> This is a simulated mouse, not a real device. Nothing is sent to hardware.</span>
+</header><div class="demobar hidden" id="demoBar" role="status">
+  <span><b>Demo mode.</b> This is a simulated mouse, not a real device. Nothing is sent to hardware and nothing is saved.</span>
   <a href="../index.html" target="_top">Exit demo</a>
 </div>
 
 <div class="hero" id="hero">
-  <div class="art" id="heroArt"></div>
+  <div class="art reel" id="heroArt"></div>
   <div class="kicker">WebHID configurator</div>
-  <h2>Tune your Leviathan V4 GT, right in the browser</h2>
-  <p>Plug in the mouse by cable or the 8K dongle, then connect. Close RAWM HUB first if it is open,
+  <h2>Tune your RAWM mouse, right in the browser</h2>
+  <p>Plug in your Leviathan V4 GT by cable or the 8K dongle, then connect. Close RAWM HUB first if it's running,
      since only one program can talk to the mouse at a time. Works in Chrome, Edge and Opera.</p>
-  <button class="btn" id="connect2">Connect Leviathan V4 GT</button>
-  <p style="margin:20px auto 0"><a href="?demo=1" id="demoLink" style="color:var(--dim);font-size:13px">Try a simulated mouse</a></p>
+  <button class="btn" id="connect2">Connect mouse</button>
+  <p class="alt"><a href="?demo=1" id="demoLink">Try a simulated mouse</a></p>
+  <p class="fine">Not affiliated with RAWM.
+      &middot; <a href="../docs/rawm-protocol.md">Supported devices</a></p>
 </div>
 
 <div class="hero hidden" id="blocked">
@@ -55,7 +63,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
           <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="trk" cx="48" cy="48" r="38"/><circle id="sBattBar" cx="48" cy="48" r="38"/></svg>
           <div class="mid"><div>
             <div class="v batt-row"><span id="sBatt">&mdash;</span></div>
-            <div class="k">BATTERY</div></div></div>
+            <div class="k">Battery</div></div></div>
         </div>
         <div class="minis">
           <div class="mini"><div class="k">DPI</div><div class="v" id="sDpi">&mdash;</div></div>
@@ -64,25 +72,27 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
       </div>
     </div>
     <nav class="tabs" id="tabs">
-      <button data-tab="dpi" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>DPI</button>
-      <button data-tab="keys" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M5 17h14M7 21h10"/></svg>Key Mode</button>
-      <button data-tab="perf" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></svg>Performance</button>
-      <button data-tab="led" aria-pressed="false" id="ledTab" class="hidden"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Receiver LED</button>
-      <button data-tab="device" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/></svg>Device</button>
+      <button data-tab="basics" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Basics</button>
+      <button data-tab="tracking" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Tracking</button>
+      <button data-tab="light" id="ledTab" class="hidden" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Lighting</button>
+      <button data-tab="buttons" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5c3.7 0 5.6 2.6 5.7 6.6l.3 6.4c.2 4.1-2.3 6.5-6 6.5s-6.2-2.4-6-6.5l.3-6.4C6.4 5.1 8.3 2.5 12 2.5Z"/><path d="M12 2.8v6.4M6.5 9.6c3.6 1 7.4 1 11 0" stroke-linecap="round"/></svg>Buttons &amp; power</button>
+      <button data-tab="switch" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M13 6.5 8.5 13H12l-1 4.5L15.5 11H12z"/></svg>Electromagnetic switch</button>
+      <button data-tab="device" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Device</button>
     </nav>
-    <p class="foot">Changes save to the mouse immediately. Not affiliated with RAWM.</p>
+    <p class="foot">Changes save to the mouse immediately. Not affiliated with RAWM.
+      &middot; <a href="../docs/rawm-protocol.md">Supported devices</a></p>
   </aside>
 
   <main>
     <div class="item profbar" id="profBar">
-      <div class="t">Profile</div>
+      <div class="t">Onboard profile</div>
       <div class="seg" id="segProfile"></div>
     </div>
 
-    <section class="panel" data-panel="dpi">
-      <div class="phead"><div><h2>DPI</h2><p id="dpiDesc">Mouse movement DPI. Pick a stage, then drag or type a value for it.</p></div></div>
+    <section class="panel" data-panel="basics">
+      <div class="phead"><div><h2>Basics</h2><p>Speed, polling and lift-off. The stuff you feel every second.</p></div></div>
       <div class="item">
-        <div class="head"><div><div class="t">DPI Stage</div></div>
+        <div class="head"><div><div class="t">Sensitivity</div></div>
           <div class="erow" style="margin:0;flex:none"><button class="btn ghost" id="stageAdd">Add</button><button class="btn quiet" id="stageDel">Delete</button></div></div>
         <div class="seg" id="segStage"></div>
         <div class="slider" style="margin-top:18px">
@@ -103,10 +113,73 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         <div><div class="t">Separate X/Y DPI</div><div class="d">Off keeps the vertical value equal to the horizontal one.</div></div>
         <input type="checkbox" class="sw" id="dpiXY">
       </div>
+      <div class="item">
+        <div class="t">Polling rate</div>
+        <div class="d">How many times a second the mouse reports to your PC. Higher cuts delay but uses more battery and CPU; the Sensor performance mode on Tracking sets the ceiling.</div>
+        <div class="seg" id="segRate"></div>
+      </div>
+      <div class="item">
+        <div class="t">Lift-off distance</div>
+        <div class="d">How high you can lift the mouse before it stops tracking. Lower stops drift when you reposition; too low can drop tracking on soft pads.</div>
+        <div class="seg" id="segLod"></div>
+      </div>
     </section>
 
-    <section class="panel hidden" data-panel="keys">
-      <div class="phead"><div><h2>Key Mode</h2><p>Travel, rapid trigger and switch type for the left and right click.</p></div></div>
+    <section class="panel hidden" data-panel="tracking">
+      <div class="phead"><div><h2>Tracking</h2><p>How the sensor reads the surface and what it does to your movement.</p></div></div>
+      <div class="sect">Sensor</div>
+      <div class="item">
+        <div class="t">Sensor performance</div>
+        <div class="d" id="modeTip"></div>
+        <div class="seg" id="segMode"></div>
+        <div id="fpsWrap" class="hidden">
+          <div class="d" style="margin:16px 0 0">Sensor polling rate</div>
+          <div class="seg" id="segFps"></div>
+          <div class="d" id="fpsTip" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div class="item row">
+        <div><div class="t">Glass tracking</div><div class="d">Lets the sensor track on glass pads. Polling is held at 1K while it is on.</div></div>
+        <input type="checkbox" class="sw" id="glass">
+      </div>
+      <div class="item">
+        <div class="t">Sensor rotation</div>
+        <div class="d">Rotates the sensor by up to 30&deg; either way so straight swipes come out straight with your grip.</div>
+        <div class="slider"><input type="range" id="tune" min="-30" max="30" step="1" value="0" aria-label="Sensor rotation"><output id="tuneOut">0</output></div>
+      </div>
+      <div class="sect">Motion processing</div>
+      <div class="item row"><div><div class="t">Motion sync</div><div class="d">Lines up sensor readings with USB reports so they arrive evenly spaced. Adds a small delay, on average about half a report interval.</div></div><input type="checkbox" class="sw" id="motion"></div>
+      <div class="item row"><div><div class="t">Ripple control</div><div class="d">Filters the small jitter sensors show at high DPI. Adds a little delay and can soften very small movements.</div></div><input type="checkbox" class="sw" id="ripple"></div>
+      <div class="item row"><div><div class="t">Angle snapping</div><div class="d">Straightens movements that are close to horizontal or vertical. Good for drawing lines, usually unwanted in games.</div></div><input type="checkbox" class="sw" id="snap"></div>
+    </section>
+
+    <section class="panel hidden" data-panel="light">
+      <div class="phead"><div><h2>Lighting</h2><p>Select which status the receiver LED displays in wireless mode.</p></div></div>
+      <div class="item">
+        <div class="t">Receiver LED</div>
+        <div class="seg" id="segLed"></div>
+      </div>
+    </section>
+
+    <section class="panel hidden" data-panel="buttons">
+      <div class="phead"><div><h2>Buttons &amp; power</h2><p>Button shortcuts, the scroll wheel and how the mouse sleeps.</p></div></div>
+      <div class="item row"><div><div class="t">Button combination</div><div class="d">Lets you change settings by holding specific mouse buttons together, without software. Turn it off if you trigger it by accident.</div></div><input type="checkbox" class="sw" id="combine"></div>
+      <div class="item">
+        <div class="head"><div><div class="t">Scroll hysteresis</div><div class="d">Ignores the first wheel tick, so a bumped wheel does nothing. The wheel only scrolls if it moves again within the set window. A higher value protects for longer but makes the first scroll feel slower.</div></div>
+          <input type="checkbox" class="sw" id="scrollOn"></div>
+        <div class="slider"><input type="range" id="scrollWin" min="100" max="1000" step="100" value="100" aria-label="Window"><output id="scrollWinOut">100</output></div>
+        <div class="d" style="margin-top:6px">Window</div>
+      </div>
+      <div class="sect">Power</div>
+      <div class="item">
+        <div class="t">Sleep after</div>
+        <div class="d" id="sleepDesc">The mouse sleeps after this long without use, and wakes when you move it.</div>
+        <div class="slider"><input type="range" id="sleep" min="1" max="30" step="1" value="1" aria-label="Sleep after"><output id="sleepOut">1 min</output></div>
+      </div>
+    </section>
+
+    <section class="panel hidden" data-panel="switch">
+      <div class="phead"><div><h2>Electromagnetic switch</h2><p>Travel, rapid trigger and switch type for the left and right click.</p></div></div>
       <div class="km">
         <div class="item kmstage">
           <div class="kmwrap">
@@ -114,19 +187,19 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
             <div class="kmmouse" id="kmMouse"></div>
             <div class="kmbox" data-side="r"></div>
           </div>
-          <div style="text-align:center;margin-top:14px"><button class="btn ghost" id="kmResetAll">Reset All</button></div>
+          <div style="text-align:center;margin-top:14px"><button class="btn ghost" id="kmResetAll">Reset all</button></div>
         </div>
         <div class="item kmctl">
           <div class="seg kmtabs" id="kmTabs">
             <button data-km="act" aria-pressed="true">Actuation</button>
-            <button data-km="rt" aria-pressed="false">Rapid Trigger</button>
+            <button data-km="rt" aria-pressed="false">Rapid trigger</button>
             <button data-km="sw" aria-pressed="false">Switch</button>
           </div>
-          <div class="t" style="margin-top:20px">Key Selection</div>
-          <select class="sel" id="kmKey" style="margin-top:10px;min-width:190px" aria-label="Key Selection">
+          <div class="t" style="margin-top:20px">Key selection</div>
+          <select class="sel" id="kmKey" style="margin-top:10px;min-width:190px" aria-label="Key selection">
             <option value="0">All (L+R)</option>
-            <option value="1">Left Click</option>
-            <option value="2">Right Click</option>
+            <option value="1">Left click</option>
+            <option value="2">Right click</option>
           </select>
           <div class="kmnote hidden" id="kmNote"></div>
 
@@ -136,9 +209,9 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
               <input type="checkbox" class="sw" id="kmSep">
             </div>
             <div class="kmsl">
-              <div class="t" id="kmPressTitle">Trigger Travel</div>
-              <div class="slider"><input type="range" id="kmPress" min="1" max="10" step="1" value="4" aria-label="Trigger Travel"><output id="kmPressOut">4</output></div>
-              <div class="kmscale"><span>Short Press</span><span>Long Press</span></div>
+              <div class="t" id="kmPressTitle">Trigger travel</div>
+              <div class="slider"><input type="range" id="kmPress" min="1" max="10" step="1" value="4" aria-label="Trigger travel"><output id="kmPressOut">4</output></div>
+              <div class="kmscale"><span>Short press</span><span>Long press</span></div>
               <div class="kmwarn hidden" id="kmPressWarn">Pressing below level 3 may cause accidental triggers. Please set according to your needs</div>
             </div>
             <div class="kmsl hidden" id="kmRelBox">
@@ -151,83 +224,24 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
 
           <div data-km-panel="rt" class="hidden">
             <div class="kmsl" style="margin-top:18px">
-              <div class="t">Rapid Trigger (ms)</div>
+              <div class="t">Rapid trigger (ms)</div>
               <div class="d">Shorter time provides faster trigger response and higher sensitivity</div>
-              <div class="slider"><input type="range" id="kmRt" min="0" max="15" step="1" value="0" aria-label="Rapid Trigger (ms)"><output id="kmRtOut">0</output></div>
+              <div class="slider"><input type="range" id="kmRt" min="0" max="15" step="1" value="0" aria-label="Rapid trigger (ms)"><output id="kmRtOut">0</output></div>
               <div class="kmticks" id="kmRtTicks"></div>
             </div>
           </div>
 
           <div data-km-panel="sw" class="hidden">
-            <div class="t" style="margin-top:18px">Switch Mode</div>
+            <div class="t" style="margin-top:18px">Switch mode</div>
             <div class="kmradios" id="kmTypes">
               <button class="kmtype" data-type="3" aria-pressed="false"><span class="ic" id="icMag"></span><span class="lb">Magnetic</span><i class="rd"></i></button>
               <button class="kmtype" data-type="2" aria-pressed="false"><span class="ic" id="icOpt"></span><span class="lb">Optical</span><i class="rd"></i></button>
             </div>
-            <div class="t" style="margin-top:20px">Magnetic Switch Manual Calibration:</div>
+            <div class="t" style="margin-top:20px">Magnetic switch manual calibration</div>
             <div class="kmwarn" id="kmCalNote" style="margin:8px 0 0"></div>
-            <div class="erow" style="margin-top:10px"><button class="btn ghost" id="kmCal">Manual Calibration</button></div>
+            <div class="erow" style="margin-top:10px"><button class="btn ghost" id="kmCal">Manual calibration</button></div>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="panel hidden" data-panel="perf">
-      <div class="phead"><div><h2>Performance</h2><p>Polling, sensor and tracking behaviour for the current profile.</p></div></div>
-      <div class="sect">Polling and sensor</div>
-      <div class="item">
-        <div class="t">Polling Rate</div>
-        <div class="d">How many times a second the mouse reports to your PC. Higher cuts delay but uses more battery and CPU; the Performance mode below sets the ceiling.</div>
-        <div class="seg" id="segRate"></div>
-      </div>
-      <div class="item">
-        <div class="t">Performance</div>
-        <div class="d" id="modeTip"></div>
-        <div class="seg" id="segMode"></div>
-        <div id="fpsWrap" class="hidden">
-          <div class="d" style="margin:16px 0 0">Sensor Polling Rate</div>
-          <div class="seg" id="segFps"></div>
-          <div class="d" id="fpsTip" style="margin-top:8px"></div>
-        </div>
-      </div>
-      <div class="item row">
-        <div><div class="t">Glass Mode</div><div class="d">Lets the sensor track on glass pads. Polling is held at 1K while it is on.</div></div>
-        <input type="checkbox" class="sw" id="glass">
-      </div>
-      <div class="item">
-        <div class="t">LOD</div>
-        <div class="d">Lift-off distance: how high you can lift the mouse before it stops tracking. Lower stops drift when you reposition; too low can drop tracking on soft pads.</div>
-        <div class="seg" id="segLod"></div>
-      </div>
-      <div class="sect">Motion processing</div>
-      <div class="item row"><div><div class="t">Motion Sync</div><div class="d">Lines up sensor readings with USB reports so they arrive evenly spaced. Adds a small delay, on average about half a report interval.</div></div><input type="checkbox" class="sw" id="motion"></div>
-      <div class="item row"><div><div class="t">Ripple Control</div><div class="d">Filters the small jitter sensors show at high DPI. Adds a little delay and can soften very small movements.</div></div><input type="checkbox" class="sw" id="ripple"></div>
-      <div class="item row"><div><div class="t">Angle Snap</div><div class="d">Straightens movements that are close to horizontal or vertical. Good for drawing lines, usually unwanted in games.</div></div><input type="checkbox" class="sw" id="snap"></div>
-      <div class="item">
-        <div class="t">Angle Tune</div>
-        <div class="d">Rotates the sensor by up to 30&deg; either way so straight swipes come out straight with your grip.</div>
-        <div class="slider"><input type="range" id="tune" min="-30" max="30" step="1" value="0" aria-label="Angle Tune"><output id="tuneOut">0</output></div>
-      </div>
-      <div class="sect">Buttons and power</div>
-      <div class="item row"><div><div class="t">Button Combination</div><div class="d">Lets you change settings by holding specific mouse buttons together, without software. Turn it off if you trigger it by accident.</div></div><input type="checkbox" class="sw" id="combine"></div>
-      <div class="item">
-        <div class="t">Sleep Time</div>
-        <div class="d" id="sleepDesc">The mouse sleeps after this long without use, and wakes when you move it.</div>
-        <div class="slider"><input type="range" id="sleep" min="1" max="30" step="1" value="1" aria-label="Sleep Time"><output id="sleepOut">1 min</output></div>
-      </div>
-      <div class="item">
-        <div class="head"><div><div class="t">Scroll Hysteresis</div><div class="d">Ignores the first wheel tick, so a bumped wheel does nothing. The wheel only scrolls if it moves again within the set window. A higher value protects for longer but makes the first scroll feel slower.</div></div>
-          <input type="checkbox" class="sw" id="scrollOn"></div>
-        <div class="slider"><input type="range" id="scrollWin" min="100" max="1000" step="100" value="100" aria-label="Window"><output id="scrollWinOut">100</output></div>
-        <div class="d" style="margin-top:6px">Window</div>
-      </div>
-    </section>
-
-    <section class="panel hidden" data-panel="led">
-      <div class="phead"><div><h2>Receiver LED</h2><p>Select which status the receiver LED displays in wireless mode.</p></div></div>
-      <div class="item">
-        <div class="t">Receiver LED</div>
-        <div class="seg" id="segLed"></div>
       </div>
     </section>
 
@@ -254,7 +268,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
         <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
           <button class="btn ghost" id="refresh">Refresh</button>
           <button class="btn ghost" id="togglelog">Show activity log</button>
-          <button class="btn quiet" id="resetProfile">Reset Profile</button>
+          <button class="btn quiet" id="resetProfile">Reset profile</button>
         </div>
         <div id="log" class="hidden"></div>
       </div>
@@ -266,7 +280,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'&&parent!==
 
 <div class="modal hidden" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
   <div class="mbox">
-    <h3 id="calTitle">Magnetic Switch Manual Calibration</h3>
+    <h3 id="calTitle">Magnetic switch manual calibration</h3>
     <div class="mstep" id="calStep">Release the left and right buttons completely</div>
     <div class="mbars" id="calBars">
       <div><span>Left</span><i><b id="calBarL"></b></i></div>
@@ -313,13 +327,13 @@ const MODE_TIPS = {
   2: 'Balanced battery life. Allows polling up to 8K.',
   3: 'Highest power draw. Allows polling up to 8K and lets you pick the sensor scan rate below.',
 };
-const LEDS = [[12, 'Connection'], [6, 'Battery'], [13, 'Battery Warn']];
+const LEDS = [[12, 'Connection'], [6, 'Battery'], [13, 'Battery warn']];
 const STAGE_COLORS = [[0, 0, 255], [0, 255, 0], [255, 255, 0], [255, 0, 0], [47, 192, 250], [255, 0, 255]];
 const MAX_STAGES = 6, DPI_MIN = 50, DPI_MAX = 45000;
 const SLEEP_OFF = [0, 0xFF00, 0xFFFF];
 const CAL_STEPS = { 1: 'Release the left and right buttons completely', 2: 'Press and hold the left button fully', 3: 'Release the left button',
-  4: 'Press and hold the right button fully', 5: 'Release the right button', 6: 'Verifying and saving...', 7: 'Calibration Successful',
-  8: 'Calibration Failed', 9: 'Calibration Cancelled', 10: 'Press and hold both buttons fully', 11: 'Release both buttons; either can be released first' };
+  4: 'Press and hold the right button fully', 5: 'Release the right button', 6: 'Verifying and saving...', 7: 'Calibration successful',
+  8: 'Calibration failed', 9: 'Calibration cancelled', 10: 'Press and hold both buttons fully', 11: 'Release both buttons; either can be released first' };
 const CAL_ERR = { 0: 'Calibration complete', 2: 'Calibration timed out. Fully press and release as prompted, then recalibrate.',
   3: 'Abnormal button travel. Fully press and release, then recalibrate.',
   4: 'Unstable calibration data. Keep the mouse still and operate the buttons smoothly, then recalibrate.',
@@ -928,7 +942,7 @@ function renderKm(){
   const press = uniq('press'), rel = uniq('release'), rt = uniq('rt');
   const sep = magSides.some(i => m.release[i] !== 9 || UI.sep[i]);
   $('#kmSep').checked = sep;
-  $('#kmPressTitle').textContent = sep ? 'Press' : 'Trigger Travel';
+  $('#kmPressTitle').textContent = sep ? 'Press' : 'Trigger travel';
   $('#kmRelBox').classList.toggle('hidden', !sep);
   for (const el of document.querySelectorAll('[data-km-panel=act] .kmsl, [data-km-panel=rt] .kmsl')) el.classList.toggle('off', off);
   $('#kmSep').disabled = off;
@@ -966,7 +980,7 @@ async function writeTravel(mutate, label){
   show();
 }
 $('#kmPress').oninput = e => { $('#kmPressOut').textContent = e.target.value; };
-$('#kmPress').onchange = e => { const v = +e.target.value; writeTravel((i, pr, re) => [v, re !== 9 || UI.sep[i] ? re : 9], 'Trigger Travel'); };
+$('#kmPress').onchange = e => { const v = +e.target.value; writeTravel((i, pr, re) => [v, re !== 9 || UI.sep[i] ? re : 9], 'Trigger travel'); };
 $('#kmRel').oninput = e => { $('#kmRelOut').textContent = e.target.value; };
 $('#kmRel').onchange = e => { const v = +e.target.value; for (const i of sideIdx()) UI.sep[i] = v === 9; writeTravel((i, pr) => [pr, v], 'Release'); };
 $('#kmSep').onchange = e => {
@@ -982,7 +996,7 @@ $('#kmRt').onchange = async e => {
     for (const i of sideIdx().filter(j => m.types[j] === 3)){
       await rm.setRt(p, i + 1, v);
       const got = await rm.getRt(p, i + 1);
-      if (got != null){ m.rt[i] = got; if (got !== v) toast(`Rapid Trigger: the mouse kept ${got} ms`, 1); }
+      if (got != null){ m.rt[i] = got; if (got !== v) toast(`Rapid trigger: the mouse kept ${got} ms`, 1); }
     }
   } catch (e) { failToast(e); }
   show();
@@ -999,15 +1013,15 @@ for (const b of $('#kmTypes').children) b.onclick = async () => {
     await rm.setTypes(eid, next[0], next[1]);
     await sleep(60);
     const got = await rm.getTypes();
-    if (got){ m.types = got; if (!same(got, next)) toast('Switch Mode: the mouse kept its previous mode', 1); }
+    if (got){ m.types = got; if (!same(got, next)) toast('Switch mode: the mouse kept its previous mode', 1); }
     if (m.types.includes(3)){ const f = await rm.getFault(); if (f){ m.recal = f[11] === 64; } await rm.readMag(); }
-    toast(`Switch Mode: ${t === 3 ? 'Magnetic' : 'Optical'}`);
+    toast(`Switch mode: ${t === 3 ? 'Magnetic' : 'Optical'}`);
   } catch (e) { failToast(e); }
   show();
 };
 $('#kmResetAll').onclick = async () => {
   if (!rm) return;
-  if (!await ask('Reset All', 'Sets press travel 3 and release travel off with rapid trigger 0 for both buttons, and switches both buttons to Optical.', 'Reset')) return;
+  if (!await ask('Reset all', 'Sets press travel 3 and release travel off with rapid trigger 0 for both buttons, and switches both buttons to Optical.', 'Reset')) return;
   try {
     const p = P();
     await rm.setTravel(p, 1, 3, 9); await rm.setTravel(p, 2, 3, 9);
@@ -1072,13 +1086,13 @@ async function startCal(){
     setCalText(CAL_STEPS[state] || '');
     m.manual = state !== 7;
     await rm.readMag(); show();
-    if (state === 7) finish(true, 'Calibration Successful');
+    if (state === 7) finish(true, 'Calibration successful');
     else finish(false, state === 9 ? CAL_STEPS[9] : (CAL_ERR[code] || CAL_STEPS[8]));
-  } catch { finish(false, 'Calibration Failed'); }
+  } catch { finish(false, 'Calibration failed'); }
 }
 $('#kmCal').onclick = async () => {
   if (!rm) return;
-  if (await ask('Magnetic Switch Manual Calibration', 'Keep the mouse still on the desk and follow the prompts. Do not unplug it while it runs.', 'Start')) startCal();
+  if (await ask('Magnetic switch manual calibration', 'Keep the mouse still on the desk and follow the prompts. Do not unplug it while it runs.', 'Start')) startCal();
 };
 $('#calClose').onclick = () => { UI.calOpen = false; $('#calModal').classList.add('hidden'); };
 
@@ -1094,7 +1108,7 @@ function renderPerf(){
   const hz = s.glass === 1 ? 1000 : rateHz(s.rate);
   fillSeg('#segRate', RATES.map(r => [r[0], rateLabel(r[0])]), hz, async v => {
     const key = rateKey(v);
-    if (await commit('Polling Rate', () => rm.setRate(P(), key), () => rm.getRate(P()), key, got => { s.rate = got; })) toast(`Polling Rate ${v}Hz`);
+    if (await commit('Polling rate', () => rm.setRate(P(), key), () => rm.getRate(P()), key, got => { s.rate = got; })) toast(`Polling rate set to ${v} Hz`);
   }, v => !rateAllowed(v));
   fillSeg('#segMode', MODES, s.mode, async v => {
     if (!await commit('Performance', () => rm.setMode(P(), v), () => rm.getMode(P()), v, got => { s.mode = got; })) return;
@@ -1120,9 +1134,9 @@ function renderPerf(){
   }
   $('#glass').checked = s.glass === 1;
   const lod = curLod();
-  fillSeg('#segLod', LODS.map(v => [v, `${v}mm`]), lod, async v => {
+  fillSeg('#segLod', LODS.map(v => [v, `${v} mm`]), lod, async v => {
     const raw = v >= 1 ? v : ((v * 10) | 128);
-    if (await commit('LOD', () => rm.setLod(P(), v), () => rm.getLod(P()), raw, got => { s.lod = got; })) toast(`LOD ${v}mm`);
+    if (await commit('LOD', () => rm.setLod(P(), v), () => rm.getLod(P()), raw, got => { s.lod = got; })) toast(`Lift-off distance ${v} mm`);
   });
   $('#motion').checked = s.motion === 1; $('#ripple').checked = s.ripple === 1; $('#snap').checked = s.snap === 1; $('#combine').checked = s.combine === 1;
   const act = document.activeElement;
@@ -1203,16 +1217,16 @@ function renderDevice(){
 function show(){
   if (!rm) return;
   const s = rm.s;
-  $('#devName').textContent = 'Leviathan V4 GT';
+  $('#devName').innerHTML = '<span class="brandtag">RAWM</span> Leviathan V4 GT';
   $('#ledTab').classList.toggle('hidden', rm.wired);
   const cur = document.querySelector('#tabs button[aria-pressed=true]');
-  if (cur && cur.classList.contains('hidden')) showTab('dpi');
+  if (cur && cur.classList.contains('hidden')) showTab('basics');
   const bar = $('#sBattBar'), pct = s.battery ? s.battery.pct : null;
   if (pct == null){ $('#sBatt').textContent = '-'; bar.style.strokeDashoffset = RING; }
   else {
     $('#sBatt').textContent = pct + '%';
     bar.style.strokeDashoffset = RING * (1 - pct / 100);
-    bar.style.stroke = pct < 20 ? '#f87171' : pct < 40 ? '#f5c451' : 'var(--acc)';
+    bar.style.stroke = pct < 20 ? 'var(--bad)' : pct < 40 ? 'var(--warn)' : 'var(--acc)';
   }
   const d = s.dpi, st = d.stages[clamp(d.active - 1, 0, Math.max(0, d.stages.length - 1))];
   $('#sDpi').textContent = st ? st.x : '—';
@@ -1231,7 +1245,7 @@ async function refresh(){
 $('#refresh').onclick = refresh;
 $('#resetProfile').onclick = async () => {
   if (!rm) return;
-  if (!await ask('Reset Profile', `Profile ${rm.s.profile} goes back to its defaults. After reset, you need to reconfigure settings.`, 'Reset')) return;
+  if (!await ask('Reset profile', `Profile ${rm.s.profile} goes back to its defaults. After reset, you need to reconfigure settings.`, 'Reset')) return;
   try { await rm.resetProfile(P()); await sleep(300); await rm.readProfile(); toast('Profile reset'); }
   catch (e) { failToast(e, 'Could not reset, try again'); }
   show();
@@ -1307,8 +1321,8 @@ function planShare(cfg){
     const i = RATES.findIndex(r => r[0] === c.rate);
     const allowed = i >= 0 && (mode === 1 ? i <= 3 : (mode === 2 || mode === 3) ? i >= 3 : true);
     if (i < 0) bad('Polling Rate');
-    else if (!allowed) notes.push(`Polling Rate ${rateLabel(c.rate)} is not available in that Performance mode and was skipped`);
-    else add(`Polling Rate ${c.rate}Hz`, () => rm.setRate(p(), RATES[i][1]));
+    else if (!allowed) notes.push(`Polling rate ${rateLabel(c.rate)} is not available in that Performance mode and was skipped`);
+    else add(`Polling rate ${c.rate} Hz`, () => rm.setRate(p(), RATES[i][1]));
   }
   if (c.tracking != null){
     if ((c.tracking === 1 || c.tracking === 2) && mode === 3) add(`Sensor Polling Rate ${c.tracking === 2 ? '13K' : '20K'}`, () => rm.setTracking(p(), c.tracking));
@@ -1316,7 +1330,7 @@ function planShare(cfg){
   }
   bool('glass', 'Glass Mode', v => rm.setGlass(p(), v));
   if (c.lod != null){
-    if (LODS.includes(c.lod)) add(`LOD ${c.lod}mm`, () => rm.setLod(p(), c.lod)); else bad('LOD');
+    if (LODS.includes(c.lod)) add(`Lift-off ${c.lod} mm`, () => rm.setLod(p(), c.lod)); else bad('LOD');
   }
   bool('motion', 'Motion Sync', v => rm.setMotion(p(), v));
   bool('ripple', 'Ripple Control', v => rm.setRipple(p(), v));
@@ -1361,7 +1375,7 @@ function planShare(cfg){
         if (!o) continue;
         const okType = o.type === 2 || o.type === 3, okPress = isInt(o.press, 1, 10), okRel = isInt(o.release, 1, 10), okRt = isInt(o.rt, 0, 15);
         if (!okType || !okPress || !okRel || !okRt){ bad(`${side === 'l' ? 'Left' : 'Right'} click Key Mode`); continue; }
-        const name = side === 'l' ? 'Left Click' : 'Right Click';
+        const name = side === 'l' ? 'Left click' : 'Right click';
         if (o.type === 3 && m.manual){ notes.push(`${name}: Magnetic needs a calibrated switch, so it was skipped`); continue; }
         types[i] = o.type;
         add(`${name}: ${o.type === 3 ? 'Magnetic' : 'Optical'}${o.type === 3 ? `, travel ${o.press}${o.release === 9 ? '' : '/' + o.release}, RT ${o.rt} ms` : ''}`, async () => {
@@ -1444,9 +1458,7 @@ async function attach(setDev, readDev, opts){
   $('#hero').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#status').className = 'status';
-  $('#status').innerHTML = DEMO ? '<b>Demo</b> · simulated' : '<b>Connected</b>';
-  $('#connect').textContent = DEMO ? 'Exit demo' : 'Switch';
-  $('#connect').classList.add('ghost');
+  $('#status').innerHTML = DEMO ? '<b>Demo</b> · simulated' : '<b>Connected</b> · ' + (rm.wired ? 'wired' : 'wireless');
   await refresh();
   clearInterval(batTimer);
   batTimer = setInterval(async () => {
@@ -1462,8 +1474,6 @@ function disconnected(){
   $('#hero').classList.remove('hidden');
   $('#status').className = 'status off';
   $('#status').textContent = 'Not connected';
-  $('#connect').textContent = 'Connect';
-  $('#connect').classList.remove('ghost');
 }
 function pickInterfaces(devs){
   let setDev, readDev;
@@ -1519,6 +1529,7 @@ async function autoConnect(){
 
 async function startDemo(){
   document.title += ' (demo)';
+  for (const a of document.querySelectorAll('a[href^="../keyboard/"]')) a.setAttribute('href', a.getAttribute('href') + '?demo=1');
   $('#demoBar').classList.remove('hidden');
   const { setDev, readDev } = makeDemo();
   window.__demo = setDev;
