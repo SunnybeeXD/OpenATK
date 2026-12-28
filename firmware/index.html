@@ -76,12 +76,15 @@ td.empty{padding:28px 14px;color:var(--dimmer)}
 .count{margin-left:0;width:100%}
 table,tbody,tr,td{display:block}
 thead{display:none}
-tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 12px 8px}
+tr{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;padding:0 12px 10px}
 tbody+tbody tr:first-child{border-top:1px solid var(--line)}
 td{padding:0;border:0}
+td.name,td.notes,td.acts,td.empty{grid-column:1/-1}
 td.name{width:calc(100% + 24px);margin:0 -12px 6px;padding:12px 12px 0}
-td.notes{order:1;width:100%;max-width:100%;min-width:0}
-td.acts{margin-left:auto}
+td.notes{width:100%;max-width:100%;min-width:0}
+td.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+td.acts .act{margin:0;text-align:center}
+td.v span{line-height:1}
 }
 </style>
 </head>
