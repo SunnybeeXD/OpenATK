@@ -80,5 +80,6 @@
  "更新内容：\n增加Dongle和耳机无连接5分钟时Dongle指示灯熄灭的操作": "Changes:\nThe dongle's indicator light now turns off after the dongle and headset have been disconnected for 5 minutes",
  "注意：由于优化了设备底层，对应接收器固件版本需要同步升级到V3.00以上": "Note: because the device's low-level firmware was optimized, the matching receiver firmware must also be updated to V3.00 or later.",
  "1. 修复部分电脑出现接收器异常唤醒电脑的问题": "1. Fixed the receiver unexpectedly waking some PCs",
- "1、优化无线连接\n2、修复已知问题": "1. Improved wireless connection\n2. Fixed known issues"
+ "1、优化无线连接\n2、修复已知问题": "1. Improved wireless connection\n2. Fixed known issues",
+ "1、减少按键开机时间为2s\n2、加强麦克风监听效果\n3、修改2.4g模式微信语音结束不恢复音量bug\n4、修复已知问题，优化使用体验": "1. Reduced the key power-on time to 2 s\n2. Improved the microphone monitoring effect\n3. Fixed the volume not recovering after a WeChat voice call ends in 2.4G mode\n4. Fixed known issues and improved the user experience"
 }

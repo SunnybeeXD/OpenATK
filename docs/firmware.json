@@ -864,6 +864,16 @@
   "vid": "373b",
   "pid": "12d4",
   "mark": "dongle",
+  "version": "0.0.2.0",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/ddd6f4e64165ca721e89e03d19c65d45.bin",
+  "notes": "1. Reduced the key power-on time to 2 s\n2. Improved the microphone monitoring effect\n3. Fixed the volume not recovering after a WeChat voice call ends in 2.4G mode\n4. Fixed known issues and improved the user experience",
+  "date": "2026-12-30"
+ },
+ {
+  "name": "ATK N9 V2 PRO",
+  "vid": "373b",
+  "pid": "12d4",
+  "mark": "dongle",
   "version": "0.0.1.8",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/b75fb64ae97207bf3f2681add13fbe0f.bin",
   "notes": "Changes:\nThe dongle's indicator light now turns off after the dongle and headset have been disconnected for 5 minutes",
@@ -884,6 +894,16 @@
   "vid": "373b",
   "pid": "1262",
   "mark": "dongle",
+  "version": "0.0.1.5",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/8cd4dd3c1a37c19d207f9ff39b66d6a4.bin",
+  "notes": "1. Reduced the key power-on time to 2 s\n2. Improved the microphone monitoring effect\n3. Fixed the volume not recovering after a WeChat voice call ends in 2.4G mode\n4. Fixed known issues and improved the user experience",
+  "date": "2026-12-30"
+ },
+ {
+  "name": "ATK N9 V2 Ultimate",
+  "vid": "373b",
+  "pid": "1262",
+  "mark": "dongle",
   "version": "0.0.1.3",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/c68ec0840a3db22543627e0677c2fb00.bin",
   "notes": "Update content:\nAdded the operation where the Dongle indicator light goes out after 5 minutes of no connection when using the dongle and headphones.",
@@ -898,6 +918,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/2abde9c64da7f34f0d22ed9d0e708db8.bin",
   "notes": "English voice prompts\nInitial firmware",
   "date": "2026-08-18"
+ },
+ {
+  "name": "ATK N9 V2 ULTRA",
+  "vid": "373b",
+  "pid": "12d6",
+  "mark": "dongle",
+  "version": "0.0.2.0",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/e650a92315e48838c2ded1114287e42a.bin",
+  "notes": "1. Reduced the key power-on time to 2 s\n2. Improved the microphone monitoring effect\n3. Fixed the volume not recovering after a WeChat voice call ends in 2.4G mode\n4. Fixed known issues and improved the user experience",
+  "date": "2026-12-30"
  },
  {
   "name": "ATK N9 V2 ULTRA",
@@ -1772,12 +1802,32 @@
  {
   "name": "Mouse",
   "vid": "373b",
+  "pid": "1372",
+  "mark": "mouse",
+  "version": "1.1.9",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/c50fb273d5c0d1f24ea2179bff84f3f1.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-31"
+ },
+ {
+  "name": "Mouse",
+  "vid": "373b",
   "pid": "1325",
   "mark": "x1",
   "version": "1.1.8",
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/e7398ebe5cd9386ef8036fb55d926f5f.bin",
   "notes": "Initial firmware",
   "date": "2026-12-17"
+ },
+ {
+  "name": "NK mouse 8K NANO dongle",
+  "vid": "373b",
+  "pid": "11dc",
+  "mark": "dongle",
+  "version": "1.2.0",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/5389890297dc71a5e028ac992949973d.bin",
+  "notes": "1. Fix known defects and optimize stability\n2. Optimize the issue where some computer motherboards require the receiver to be reseated after booting up in order to resume normal use",
+  "date": "2026-12-31"
  },
  {
   "name": "NK mouse 8K NANO dongle",
@@ -1898,6 +1948,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/6d37c5a793b597dd5ed7aeb981f3dd7c.bin",
   "notes": "1. Fixed the receiver unexpectedly waking some PCs",
   "date": "2026-05-14"
+ },
+ {
+  "name": "NK mouse NANO dongle",
+  "vid": "373b",
+  "pid": "1216",
+  "mark": "dongle",
+  "version": "1.2.0",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/bce0f189cf8a1071cd97825429fd061b.bin",
+  "notes": "1. Fix known defects and optimize stability. \n2. Optimize the issue where some computer motherboards require the receiver to be reseated after booting up to restore functionality",
+  "date": "2026-12-31"
  },
  {
   "name": "NK mouse NANO dongle",
@@ -2468,6 +2528,16 @@
   "file": "https://bpcdn.atkgear.com/hub-cloud/file/28b7b1c5d15f45b4d2d020087e289b38.bin",
   "notes": "Initial Firmware",
   "date": "2026-08-20"
+ },
+ {
+  "name": "Wireless mouse 8k dongle-M2",
+  "vid": "373b",
+  "pid": "1346",
+  "mark": "dongle",
+  "version": "3.1.9",
+  "file": "https://bpcdn.atkgear.com/hub-cloud/file/43876119f37a15d634bebf854ae0a72a.bin",
+  "notes": "Initial firmware",
+  "date": "2026-12-31"
  },
  {
   "name": "Wireless mouse 8k dongle-M2",
